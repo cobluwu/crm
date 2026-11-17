@@ -21,7 +21,8 @@
   returns nothing; `crm_app` cannot bypass RLS.
 
 ## 2. Data model (Milestone 1)
-- `users` (id, email citext unique, password_hash, name, created_at)
+- `users` (id, email lower unique, name, created_at)
+- `user_credentials` (user_id -> users.id PK, password_hash, created_at, updated_at; no access for crm_app, accessed via security definer functions only)
 - `sessions` (id = hash of opaque token, user_id, expires_at, created_at, last_seen_at, user_agent, ip)
 - `workspaces` (id, name, slug unique, created_at)
 - `workspace_members` (workspace_id, user_id, role: owner|admin|member, created_at; PK workspace_id+user_id)
