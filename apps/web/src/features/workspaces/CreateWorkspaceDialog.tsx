@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -29,6 +29,15 @@ export function CreateWorkspaceDialog({
   const { refetch } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+
+  // Reset form state whenever the dialog opens or closes so stale text and
+  // error messages from a previous attempt are never shown on re-open.
+  useEffect(() => {
+    if (!open) {
+      setName('');
+      setError(null);
+    }
+  }, [open]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -34,7 +34,9 @@ export function RegisterPage() {
   React.useEffect(() => {
     if (isAuthenticated) {
       const defaultPath =
-        workspaces.length > 0 ? `/w/${workspaces[0]!.slug}/people` : '/';
+        workspaces.length > 0
+          ? `/w/${workspaces[0]!.slug}/people`
+          : '/no-workspace';
       const safeTarget = sanitizeRedirectUrl(redirectParam, defaultPath);
       navigate(safeTarget, { replace: true });
     }

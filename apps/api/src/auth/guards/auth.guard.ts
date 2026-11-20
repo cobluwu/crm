@@ -4,7 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { SessionService, ActiveSession } from '../session.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { withUser } from '../../prisma/context';
@@ -30,6 +30,7 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const response = context.switchToHttp().getResponse<Response>();
     const token = request.cookies?.[SessionService.COOKIE_NAME] as string | undefined;
 
     if (!token) {
@@ -41,8 +42,14 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid or expired session');
     }
 
-    // Slide session if near expiry
-    await this.sessionService.touchSessionIfNeeded(session);
+    // Slide session if near expiry.  When the session IS slid we also refresh
+    // the browser cookie so its Max-Age matches the new server-side expiry.
+    // Without this the cookie would expire client-side before the session does,
+    // logging active users out prematurely.
+    const wasSlid = await this.sessionService.touchSessionIfNeeded(session);
+    if (wasSlid && !response.headersSent) {
+      this.sessionService.setSessionCookie(response, token);
+    }
 
     // Fetch user details under withUser context
     const user = await withUser(

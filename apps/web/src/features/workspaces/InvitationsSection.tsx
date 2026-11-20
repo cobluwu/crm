@@ -13,13 +13,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { ConfirmDialog } from '../../components/ui/confirm-dialog';
 import { useToast } from '../../components/ui/toast';
 import {
   CreateInvitationResponse,
   InvitationResponse,
 } from '@crm/shared';
-import { Copy, Plus, Trash2, Mail, Clock } from 'lucide-react';
+import { ChevronDown, Copy, Plus, Trash2, Mail, Clock } from 'lucide-react';
 
 export function InvitationsSection() {
   const { workspace, isAdmin } = useActiveWorkspace();
@@ -185,7 +191,22 @@ export function InvitationsSection() {
       )}
 
       {/* Invite Member Dialog */}
-      <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
+      <Dialog
+        open={inviteModalOpen}
+        onOpenChange={(open) => {
+          setInviteModalOpen(open);
+          // Reset all form state whenever the dialog closes (Escape, backdrop
+          // click, close button, or "Done"). Without this, re-opening the
+          // dialog after creating an invite would skip the form and display
+          // the previous invite link immediately.
+          if (!open) {
+            setCreatedInvite(null);
+            setEmail('');
+            setRole('member');
+            setInviteError(null);
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Invite a team member</DialogTitle>
@@ -259,15 +280,45 @@ export function InvitationsSection() {
 
               <div className="space-y-1">
                 <label className="text-xs font-medium text-content">Role</label>
-                <select
-                  value={role}
-                  disabled={createInviteMutation.isPending}
-                  onChange={(e) => setRole(e.target.value as 'admin' | 'member')}
-                  className="flex h-8 w-full rounded border border-stroke bg-surface px-2.5 py-1 text-xs text-content focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
-                >
-                  <option value="member">Member (can view and edit records)</option>
-                  <option value="admin">Admin (can invite and manage members)</option>
-                </select>
+                {/* Styled Radix dropdown — matches design tokens in light/dark
+                    mode on all platforms; avoids the native OS <select> which
+                    ignores CSS variables on Windows Chromium. */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      disabled={createInviteMutation.isPending}
+                      className="flex h-8 w-full items-center justify-between rounded border border-stroke bg-surface px-2.5 py-1 text-xs text-content focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+                    >
+                      <span>
+                        {role === 'member'
+                          ? 'Member (can view and edit records)'
+                          : 'Admin (can invite and manage members)'}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-content-faint" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-72">
+                    <DropdownMenuItem
+                      onSelect={() => setRole('member')}
+                      className="flex flex-col items-start gap-0.5 py-2"
+                    >
+                      <span className="font-medium">Member</span>
+                      <span className="text-content-muted text-[11px]">
+                        Can view and edit records
+                      </span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => setRole('admin')}
+                      className="flex flex-col items-start gap-0.5 py-2"
+                    >
+                      <span className="font-medium">Admin</span>
+                      <span className="text-content-muted text-[11px]">
+                        Can invite and manage members
+                      </span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
 
               <DialogFooter>

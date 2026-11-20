@@ -10,6 +10,7 @@ import { AppLayout } from './layout/AppLayout';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { AcceptInvitePage } from '../features/auth/AcceptInvitePage';
+import { NoWorkspacePage } from '../features/auth/NoWorkspacePage';
 import { PeoplePage } from '../features/placeholders/PeoplePage';
 import { CompaniesPage } from '../features/placeholders/CompaniesPage';
 import { MembersPage } from '../features/workspaces/MembersPage';
@@ -56,7 +57,10 @@ function RootIndexRedirect() {
     return <Navigate to={`/w/${workspaces[0]!.slug}/people`} replace />;
   }
 
-  return <Navigate to="/register" replace />;
+  // Authenticated but no workspaces: land on the dedicated empty-workspace page.
+  // Do NOT redirect to /register — that page redirects back to / for authenticated
+  // users, causing an infinite loop.
+  return <Navigate to="/no-workspace" replace />;
 }
 
 function NotFoundPage() {
@@ -99,6 +103,12 @@ export const router = createBrowserRouter([
   {
     path: '/accept-invite',
     element: <AcceptInvitePage />,
+  },
+  {
+    // Authenticated users with no workspace memberships land here.
+    // This prevents the infinite loop between / -> /register -> / for such users.
+    path: '/no-workspace',
+    element: <NoWorkspacePage />,
   },
   {
     path: '/w/:workspaceSlug',

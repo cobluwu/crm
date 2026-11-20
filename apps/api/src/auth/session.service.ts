@@ -90,7 +90,16 @@ export class SessionService {
     };
   }
 
-  async touchSessionIfNeeded(session: ActiveSession): Promise<void> {
+  /**
+   * Slides the session expiry in Postgres when the remaining lifetime drops
+   * below SLIDE_THRESHOLD_MS and the last touch was more than TOUCH_THROTTLE_MS
+   * ago.
+   *
+   * Returns `true` if the session was actually slid so the caller can re-issue
+   * the browser cookie with the refreshed Max-Age, preventing the cookie from
+   * expiring before the server-side session does.
+   */
+  async touchSessionIfNeeded(session: ActiveSession): Promise<boolean> {
     const now = Date.now();
     const lastSeenTime = session.lastSeenAt.getTime();
     const remainingTime = session.expiresAt.getTime() - now;
@@ -111,10 +120,12 @@ export class SessionService {
             },
           });
         });
+        return true; // session was slid; caller should re-issue cookie
       } catch (err) {
         this.logger.warn(`Failed to slide session expiry for ${session.id}: ${err}`);
       }
     }
+    return false;
   }
 
   async deleteSession(rawToken: string, userId: string): Promise<void> {

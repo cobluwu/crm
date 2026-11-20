@@ -66,21 +66,30 @@ export class AuthService implements OnModuleInit {
       // 2. Set user context for workspace creation
       await tx.$executeRaw`SELECT set_config('app.user_id', ${userId}, true);`;
 
-      // 3. Create workspace with retry on slug collision
+      // 3. Create workspace with retry on slug collision using SAVEPOINTs.
+      // A slug unique_violation inside a Postgres transaction puts the tx in
+      // error state (25P02). We isolate each attempt with a SAVEPOINT so only
+      // the sub-statement rolls back, keeping the outer tx (with the new user)
+      // alive for the next attempt.
       let workspaceId: string | null = null;
       let chosenSlug = '';
       const maxRetries = 3;
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
         const slug = generateSlug(workspaceName);
+        const savepointName = `slug_retry_${attempt}`;
         try {
+          await tx.$executeRawUnsafe(`SAVEPOINT ${savepointName}`);
           const [wsRes] = await tx.$queryRaw<[{ create_workspace: string }]>`
             SELECT create_workspace(${workspaceName}, ${slug});
           `;
+          await tx.$executeRawUnsafe(`RELEASE SAVEPOINT ${savepointName}`);
           workspaceId = wsRes.create_workspace;
           chosenSlug = slug;
           break;
         } catch (err: unknown) {
+          // Roll back only to the savepoint so the outer tx stays healthy
+          await tx.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${savepointName}`).catch(() => {});
           const errMsg = err instanceof Error ? err.message : String(err);
           if (errMsg.includes('Workspace slug already taken') && attempt < maxRetries - 1) {
             continue;

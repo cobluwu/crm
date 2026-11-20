@@ -36,6 +36,13 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
         e.preventDefault();
         onOpenChange(!open);
       }
+      // Close the command menu on Escape when it is open.
+      // We handle this at the document level (not inside cmdk) so it fires
+      // even if no Command.Item has focus.
+      if (e.key === 'Escape' && open) {
+        e.preventDefault();
+        onOpenChange(false);
+      }
     };
 
     document.addEventListener('keydown', down);

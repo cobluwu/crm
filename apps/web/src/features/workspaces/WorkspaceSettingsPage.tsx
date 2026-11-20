@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api, apiEndpoints, ApiClientError } from '../../lib/api-client';
@@ -19,6 +19,15 @@ export function WorkspaceSettingsPage() {
   const [name, setName] = useState(workspace.name);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
+
+  // Sync local name whenever the active workspace changes (e.g. the user
+  // switches workspaces via the sidebar while this page is mounted).
+  // Without this, the stale name from the previous workspace would pre-fill
+  // the form and cause an accidental rename of the newly-selected workspace.
+  useEffect(() => {
+    setName(workspace.name);
+    setRenameError(null);
+  }, [workspace.id, workspace.name]);
 
   // Rename mutation
   const renameMutation = useMutation({

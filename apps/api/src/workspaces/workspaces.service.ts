@@ -42,25 +42,28 @@ export class WorkspacesService {
     let createdWsId: string | null = null;
     let chosenSlug = '';
 
-    await withUser(this.prisma, { userId }, async (tx) => {
-      for (let attempt = 0; attempt < maxRetries; attempt++) {
-        const slug = generateSlug(input.name);
-        try {
+    // Each retry attempt runs in its own independent transaction so a
+    // unique_violation on slug does NOT poison subsequent Postgres queries
+    // with error code 25P02 ("current transaction is aborted").
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      const slug = generateSlug(input.name);
+      try {
+        await withUser(this.prisma, { userId }, async (tx) => {
           const [res] = await tx.$queryRaw<[{ create_workspace: string }]>`
             SELECT create_workspace(${input.name}, ${slug});
           `;
           createdWsId = res.create_workspace;
           chosenSlug = slug;
-          break;
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          if (msg.includes('Workspace slug already taken') && attempt < maxRetries - 1) {
-            continue;
-          }
-          throw err;
+        });
+        break; // success — exit retry loop
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('Workspace slug already taken') && attempt < maxRetries - 1) {
+          continue; // next attempt uses a fresh transaction
         }
+        throw err;
       }
-    });
+    }
 
     if (!createdWsId) {
       throw new ConflictException('Failed to generate a unique workspace slug');
