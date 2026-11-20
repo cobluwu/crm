@@ -17,25 +17,35 @@ export type Env = z.infer<typeof envSchema>;
 
 let _env: Env | undefined;
 
-export function getEnv(): Env {
-  if (_env) return _env;
-
-  const result = envSchema.safeParse(process.env);
+export function validateEnv(rawEnv: Record<string, unknown> = process.env): Env {
+  const result = envSchema.safeParse(rawEnv);
   if (!result.success) {
     const errorLines = result.error.issues
       .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
       .join('\n');
 
-    console.error(
+    const formattedMessage =
       `\n======================================================\n` +
-        ` [CONFIG ERROR] Invalid environment configuration:\n` +
-        `${errorLines}\n\n` +
-        ` Please verify your .env file or refer to .env.example\n` +
-        `======================================================\n`,
-    );
-    process.exit(1);
+      ` [CONFIG ERROR] Invalid environment configuration:\n` +
+      `${errorLines}\n\n` +
+      ` Please verify your .env file or refer to .env.example\n` +
+      `======================================================\n`;
+
+    throw new Error(formattedMessage);
   }
 
-  _env = result.data;
+  return result.data;
+}
+
+export function getEnv(rawEnv?: Record<string, unknown>): Env {
+  if (rawEnv) {
+    return validateEnv(rawEnv);
+  }
+  if (_env) return _env;
+  _env = validateEnv(process.env);
   return _env;
+}
+
+export function resetEnvCache(): void {
+  _env = undefined;
 }

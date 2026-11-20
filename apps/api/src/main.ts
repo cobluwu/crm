@@ -9,7 +9,13 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { getEnv } from './config/env';
 
 async function bootstrap() {
-  const env = getEnv();
+  let env;
+  try {
+    env = getEnv();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
 
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
 

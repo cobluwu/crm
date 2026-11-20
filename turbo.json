@@ -1,5 +1,17 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalEnv": [
+    "PORT",
+    "NODE_ENV",
+    "DATABASE_URL",
+    "MIGRATION_DATABASE_URL",
+    "POSTGRES_ADMIN_URL",
+    "CRM_OWNER_PASSWORD",
+    "CRM_APP_PASSWORD",
+    "REDIS_URL",
+    "CORS_ORIGIN",
+    "WEB_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": [
@@ -29,7 +41,8 @@
     "test": {
       "dependsOn": [
         "^build"
-      ]
+      ],
+      "cache": false
     }
   }
 }
