@@ -28,7 +28,7 @@ export async function withUser<T>(
 ): Promise<T> {
   validateUuid(context.userId, 'userId');
 
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$executeRaw`
       SELECT set_config('app.user_id', ${context.userId}, true);
     `;
@@ -51,7 +51,7 @@ export async function withWorkspace<T>(
   validateUuid(context.userId, 'userId');
   validateUuid(context.workspaceId, 'workspaceId');
 
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     // 1. Set app.user_id
     await tx.$executeRaw`
       SELECT set_config('app.user_id', ${context.userId}, true);

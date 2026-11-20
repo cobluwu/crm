@@ -9,6 +9,8 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
     "db:init": "tsx scripts/init-db.ts",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed"

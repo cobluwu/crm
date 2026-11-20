@@ -6,12 +6,14 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "pnpm db:generate",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @crm/api db:generate",
     "db:init": "pnpm --filter @crm/api db:init",
     "db:migrate": "pnpm --filter @crm/api db:migrate",
     "db:seed": "pnpm --filter @crm/api db:seed",
-    "db:setup": "pnpm db:init && pnpm db:migrate && pnpm db:seed",
+    "db:setup": "pnpm db:generate && pnpm db:init && pnpm db:migrate && pnpm db:seed",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",

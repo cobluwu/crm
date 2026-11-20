@@ -6,6 +6,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { withUser } from '../prisma/context';
 import { SessionService } from './session.service';
@@ -55,7 +56,7 @@ export class AuthService implements OnModuleInit {
     const workspaceName = input.workspaceName || `${input.name}'s Workspace`;
 
     // Atomically create user and first workspace
-    const result = await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Register user
       const [userRes] = await tx.$queryRaw<[{ auth_register_user: string }]>`
         SELECT auth_register_user(${input.email}, ${input.name}, ${passwordHash});
