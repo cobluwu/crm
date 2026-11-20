@@ -83,7 +83,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
     <TooltipProvider delayDuration={150}>
       <aside
         className={cn(
-          'flex flex-col border-r border-stroke bg-surface-subtle transition-all duration-200 select-none z-30 shrink-0 h-screen',
+          'flex flex-col border-r border-stroke bg-surface-subtle transition-[width] duration-200 ease-in-out select-none z-30 shrink-0 h-screen',
           collapsed ? 'w-[56px]' : 'w-[220px]',
         )}
       >

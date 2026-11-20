@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { useAuth, WorkspaceMembership } from '../auth/auth-context';
 import { clearWorkspaceCache } from '../../lib/query-client';
 
@@ -47,12 +47,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         <p className="mt-2 text-xs text-content-muted max-w-sm">
           You do not have access to a workspace with the slug "{workspaceSlug}", or it does not exist.
         </p>
-        <a
-          href="/"
+        <Link
+          to="/"
           className="mt-6 inline-flex h-8 items-center justify-center rounded bg-accent px-3 text-base font-medium text-white hover:bg-accent-hover transition-colors"
         >
           Return to My Workspaces
-        </a>
+        </Link>
       </div>
     );
   }

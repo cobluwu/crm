@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { healthResponseSchema } from '@crm/shared';
+import { api, apiEndpoints } from '../../lib/api-client';
 
 type BadgeStatus = 'healthy' | 'degraded' | 'unreachable';
 
@@ -31,14 +32,11 @@ function StatusBadge({ label, status }: { label: string; status: BadgeStatus }) 
 export function HealthPage() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['health'],
-    queryFn: async () => {
-      const res = await fetch('/api/v1/health');
-      if (!res.ok && res.status !== 503) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const json: unknown = await res.json();
-      return healthResponseSchema.parse(json);
-    },
+    queryFn: () =>
+      api.get(apiEndpoints.health(), {
+        schema: healthResponseSchema,
+        allowedStatuses: [503],
+      }),
     refetchInterval: 15_000,
   });
 

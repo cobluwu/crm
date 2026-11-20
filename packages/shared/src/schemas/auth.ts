@@ -63,3 +63,27 @@ export const authResponseSchema = z.object({
 });
 
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+export const workspaceMembershipSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  role: z.enum(['owner', 'admin', 'member']),
+});
+
+export type WorkspaceMembership = z.infer<typeof workspaceMembershipSchema>;
+
+export const meUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().email(),
+});
+
+export type MeUser = z.infer<typeof meUserSchema>;
+
+export const meResponseSchema = z.object({
+  user: meUserSchema,
+  workspaces: z.array(workspaceMembershipSchema),
+});
+
+export type MeResponse = z.infer<typeof meResponseSchema>;

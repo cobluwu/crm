@@ -3,6 +3,7 @@ import {
   createBrowserRouter,
   Navigate,
   useLocation,
+  Link,
 } from 'react-router-dom';
 import { useAuth } from '../features/auth/auth-context';
 import { AppLayout } from './layout/AppLayout';
@@ -68,12 +69,12 @@ function NotFoundPage() {
       <p className="mt-2 text-xs text-content-muted max-w-sm">
         The page you are looking for doesn't exist or has been moved.
       </p>
-      <a
-        href="/"
+      <Link
+        to="/"
         className="mt-6 inline-flex h-8 items-center justify-center rounded bg-accent px-3 text-base font-medium text-white hover:bg-accent-hover transition-colors"
       >
         Return to Home
-      </a>
+      </Link>
     </div>
   );
 }

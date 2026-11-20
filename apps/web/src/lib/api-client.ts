@@ -28,6 +28,7 @@ export class ApiClientError extends Error {
 export interface RequestOptions<TData = unknown> extends RequestInit {
   schema?: z.ZodType<TData>;
   skipAuthClearOn401?: boolean;
+  allowedStatuses?: number[];
 }
 
 /**
@@ -135,7 +136,12 @@ export async function apiRequest<TData = unknown>(
     clearUserCache();
   }
 
-  if (!response.ok) {
+  const isSuccess =
+    response.ok ||
+    (options.allowedStatuses !== undefined &&
+      options.allowedStatuses.includes(response.status));
+
+  if (!isSuccess) {
     let errorCode = 'UNKNOWN_ERROR';
     let errorMessage = getFriendlyErrorMessage(response.status, `Request failed with status ${response.status}`);
     let errorDetails: unknown = undefined;

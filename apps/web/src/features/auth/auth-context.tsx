@@ -2,25 +2,16 @@ import React, { createContext, useContext } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { api, apiEndpoints } from '../../lib/api-client';
 import { clearUserCache, queryClient } from '../../lib/query-client';
-import type { LoginInput, RegisterInput } from '@crm/shared';
+import {
+  meResponseSchema,
+  type LoginInput,
+  type RegisterInput,
+  type MeResponse,
+  type MeUser as AuthUser,
+  type WorkspaceMembership,
+} from '@crm/shared';
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-}
-
-export interface WorkspaceMembership {
-  id: string;
-  name: string;
-  slug: string;
-  role: 'owner' | 'admin' | 'member';
-}
-
-export interface MeResponse {
-  user: AuthUser;
-  workspaces: WorkspaceMembership[];
-}
+export type { AuthUser, WorkspaceMembership, MeResponse };
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -31,7 +22,7 @@ interface AuthContextType {
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
-  refetch: () => Promise<unknown>;
+  refetch: () => Promise<{ data?: MeResponse }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -44,7 +35,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refetch,
   } = useQuery<MeResponse>({
     queryKey: ['auth', 'me'],
-    queryFn: () => api.get<MeResponse>(apiEndpoints.auth.me(), { skipAuthClearOn401: true }),
+    queryFn: () =>
+      api.get<MeResponse>(apiEndpoints.auth.me(), {
+        schema: meResponseSchema,
+        skipAuthClearOn401: true,
+      }),
     staleTime: 60_000,
     retry: false,
   });

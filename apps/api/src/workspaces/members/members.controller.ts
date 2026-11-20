@@ -24,6 +24,7 @@ import {
   UpdateMemberRoleInput,
   MemberResponse,
 } from '@crm/shared';
+import { isValidUuid } from '../../common/utils/uuid';
 
 @Controller('workspaces/:workspaceId/members')
 export class MembersController {
@@ -47,6 +48,10 @@ export class MembersController {
     @Body() body: unknown,
     @Req() req: WorkspaceRequest,
   ): Promise<MemberResponse> {
+    if (!isValidUuid(targetUserId)) {
+      throw new BadRequestException('Invalid user ID format');
+    }
+
     const parse = updateMemberRoleSchema.safeParse(body);
     if (!parse.success) {
       throw new BadRequestException({
@@ -71,6 +76,10 @@ export class MembersController {
     @Param('userId') targetUserId: string,
     @Req() req: WorkspaceRequest,
   ): Promise<{ success: boolean }> {
+    if (!isValidUuid(targetUserId)) {
+      throw new BadRequestException('Invalid user ID format');
+    }
+
     return this.membersService.removeMember(req.user.id, workspaceId, targetUserId);
   }
 

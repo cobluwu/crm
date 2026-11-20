@@ -64,7 +64,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             loop
           >
             <div className="flex items-center border-b border-stroke px-3">
-              <input
+              <Command.Input
                 className="w-full h-11 bg-transparent text-sm placeholder:text-content-faint outline-none"
                 placeholder="Type a command or search..."
                 autoFocus

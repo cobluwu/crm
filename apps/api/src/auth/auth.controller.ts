@@ -24,6 +24,7 @@ import {
   RegisterInput,
   LoginInput,
   AuthResponse,
+  MeResponse,
 } from '@crm/shared';
 
 @Controller('auth')
@@ -106,7 +107,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AuthGuard)
-  async me(@Req() req: AuthenticatedRequest) {
-    return this.authService.getMe(req.user.id);
+  async me(@Req() req: AuthenticatedRequest): Promise<MeResponse> {
+    return this.authService.getMe(req.user.id) as Promise<MeResponse>;
   }
 }

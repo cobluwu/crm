@@ -48,14 +48,15 @@ export function useTheme() {
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
+    applyTheme(newTheme);
     setThemeState(newTheme);
   };
 
   const toggleTheme = () => {
     setThemeState((current) => {
-      if (current === 'light') return 'dark';
-      if (current === 'dark') return 'system';
-      return 'light';
+      const next = current === 'light' ? 'dark' : current === 'dark' ? 'system' : 'light';
+      applyTheme(next);
+      return next;
     });
   };
 

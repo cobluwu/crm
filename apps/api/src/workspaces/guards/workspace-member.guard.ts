@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { withUser } from '../../prisma/context';
 import { AuthenticatedRequest } from '../../auth/guards/auth.guard';
 import { WorkspaceRole } from '@crm/shared';
+import { isValidUuid } from '../../common/utils/uuid';
 
 export interface WorkspaceContext {
   id: string;
@@ -29,6 +30,10 @@ export class WorkspaceMemberGuard implements CanActivate {
 
     if (!workspaceId) {
       throw new BadRequestException('Workspace ID route parameter is required');
+    }
+
+    if (!isValidUuid(workspaceId)) {
+      throw new BadRequestException('Invalid workspace ID format');
     }
 
     if (!request.user || !request.user.id) {

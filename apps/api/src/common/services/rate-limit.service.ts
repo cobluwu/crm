@@ -28,14 +28,32 @@ export class RateLimitService implements OnModuleDestroy {
 
   async checkRateLimit(options: RateLimitOptions): Promise<void> {
     const fullKey = `${this.prefix}${options.key}`;
-    const current = await this.redis.incr(fullKey);
+    const results = await this.redis
+      .multi()
+      .incr(fullKey)
+      .ttl(fullKey)
+      .exec();
 
-    if (current === 1) {
+    if (!results || !results[0] || !results[1]) {
+      throw new Error('Redis rate limit execution failed');
+    }
+
+    const [incrErr, incrResult] = results[0];
+    const [ttlErr, ttlResult] = results[1];
+
+    if (incrErr) throw incrErr;
+    if (ttlErr) throw ttlErr;
+
+    const current = Number(incrResult);
+    let ttl = Number(ttlResult);
+
+    // If key has no expiration (newly created or previous expire was interrupted), set expire
+    if (ttl === -1) {
       await this.redis.expire(fullKey, options.windowSeconds);
+      ttl = options.windowSeconds;
     }
 
     if (current > options.limit) {
-      const ttl = await this.redis.ttl(fullKey);
       throw new HttpException(
         {
           message: options.message || 'Too many requests, please try again later',

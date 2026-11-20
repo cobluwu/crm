@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { withUser } from '../prisma/context';
 import { SessionService } from './session.service';
 import { generateSlug } from '../common/utils/slug';
-import { RegisterInput, LoginInput, AuthResponse } from '@crm/shared';
+import { RegisterInput, LoginInput, AuthResponse, MeResponse } from '@crm/shared';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -189,10 +189,7 @@ export class AuthService implements OnModuleInit {
     await this.sessionService.deleteSession(rawToken, userId);
   }
 
-  async getMe(userId: string): Promise<{
-    user: { id: string; name: string; email: string };
-    workspaces: Array<{ id: string; name: string; slug: string; role: string }>;
-  }> {
+  async getMe(userId: string): Promise<MeResponse> {
     return withUser(this.prisma, { userId }, async (tx) => {
       const user = await tx.user.findUniqueOrThrow({
         where: { id: userId },
@@ -213,7 +210,7 @@ export class AuthService implements OnModuleInit {
           id: m.workspace.id,
           name: m.workspace.name,
           slug: m.workspace.slug,
-          role: m.role,
+          role: m.role as 'owner' | 'admin' | 'member',
         })),
       };
     });

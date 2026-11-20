@@ -54,8 +54,7 @@ export function AcceptInvitePage() {
       // In the meResponse, find workspace with matching id
       setTimeout(async () => {
         const refreshed = await refetch();
-        const meData = (refreshed as { data?: { workspaces: Array<{ id: string; slug: string }> } })?.data;
-        const targetWs = meData?.workspaces.find((w) => w.id === res.workspaceId);
+        const targetWs = refreshed.data?.workspaces.find((w) => w.id === res.workspaceId);
         const destination = targetWs ? `/w/${targetWs.slug}/people` : '/';
         navigate(destination, { replace: true });
       }, 1200);

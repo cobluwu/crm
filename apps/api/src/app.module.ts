@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
-import { ThrottlerModule } from '@nestjs/throttler';
-import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { randomUUID } from 'node:crypto';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { HealthModule } from './health/health.module';
@@ -27,20 +25,6 @@ import { getEnv } from './config/env';
           getEnv().NODE_ENV !== 'production'
             ? { target: 'pino-pretty', options: { colorize: true } }
             : undefined,
-      },
-    }),
-    ThrottlerModule.forRootAsync({
-      useFactory: () => {
-        return {
-          throttlers: [
-            {
-              name: 'default',
-              ttl: 60000,
-              limit: 60,
-            },
-          ],
-          storage: new ThrottlerStorageRedisService(getEnv().REDIS_URL),
-        };
       },
     }),
     PrismaModule,

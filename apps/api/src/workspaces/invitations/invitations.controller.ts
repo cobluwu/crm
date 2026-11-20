@@ -24,6 +24,7 @@ import {
   CreateInvitationResponse,
   InvitationResponse,
 } from '@crm/shared';
+import { isValidUuid } from '../../common/utils/uuid';
 
 @Controller('workspaces/:workspaceId/invitations')
 export class WorkspaceInvitationsController {
@@ -70,6 +71,10 @@ export class WorkspaceInvitationsController {
     @Param('invitationId') invitationId: string,
     @Req() req: WorkspaceRequest,
   ): Promise<{ success: boolean }> {
+    if (!isValidUuid(invitationId)) {
+      throw new BadRequestException('Invalid invitation ID format');
+    }
+
     return this.invitationsService.revokeInvitation(
       req.user.id,
       workspaceId,
