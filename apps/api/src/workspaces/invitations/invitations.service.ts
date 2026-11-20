@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { getEnv } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { withWorkspace, withUser } from '../../prisma/context';
 import {
@@ -78,6 +79,7 @@ export class InvitationsService {
           },
         });
 
+        const env = getEnv();
         return {
           id: created.id,
           workspaceId: created.workspaceId,
@@ -86,7 +88,7 @@ export class InvitationsService {
           expiresAt: created.expiresAt,
           acceptedAt: created.acceptedAt,
           invitedBy: created.invitedBy,
-          inviteLink: `/invitations/accept?token=${rawToken}`,
+          inviteLink: `${env.WEB_URL}/accept-invite?token=${rawToken}`,
         };
       },
     );

@@ -10,6 +10,7 @@ const envSchema = z.object({
   CRM_APP_PASSWORD: z.string().min(1).default('crm_app_secret'),
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  WEB_URL: z.string().url().default('http://localhost:5173'),
 });
 
 export type Env = z.infer<typeof envSchema>;

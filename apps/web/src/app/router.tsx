@@ -1,0 +1,136 @@
+import React from 'react';
+import {
+  createBrowserRouter,
+  Navigate,
+  useLocation,
+} from 'react-router-dom';
+import { useAuth } from '../features/auth/auth-context';
+import { AppLayout } from './layout/AppLayout';
+import { LoginPage } from '../features/auth/LoginPage';
+import { RegisterPage } from '../features/auth/RegisterPage';
+import { AcceptInvitePage } from '../features/auth/AcceptInvitePage';
+import { PeoplePage } from '../features/placeholders/PeoplePage';
+import { CompaniesPage } from '../features/placeholders/CompaniesPage';
+import { MembersPage } from '../features/workspaces/MembersPage';
+import { WorkspaceSettingsPage } from '../features/workspaces/WorkspaceSettingsPage';
+
+import { HealthPage } from '../features/health/HealthPage';
+
+export function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-surface">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    const returnUrl = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${returnUrl}`} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function RootIndexRedirect() {
+  const { isAuthenticated, isLoading, workspaces } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-surface">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (workspaces.length > 0) {
+    return <Navigate to={`/w/${workspaces[0]!.slug}/people`} replace />;
+  }
+
+  return <Navigate to="/register" replace />;
+}
+
+function NotFoundPage() {
+  return (
+    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-surface p-6 text-center">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-content-muted mb-4 text-lg font-semibold">
+        404
+      </div>
+      <h1 className="text-xl font-semibold text-content">Page Not Found</h1>
+      <p className="mt-2 text-xs text-content-muted max-w-sm">
+        The page you are looking for doesn't exist or has been moved.
+      </p>
+      <a
+        href="/"
+        className="mt-6 inline-flex h-8 items-center justify-center rounded bg-accent px-3 text-base font-medium text-white hover:bg-accent-hover transition-colors"
+      >
+        Return to Home
+      </a>
+    </div>
+  );
+}
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <RootIndexRedirect />,
+  },
+  {
+    path: '/health',
+    element: <HealthPage />,
+  },
+  {
+    path: '/login',
+    element: <LoginPage />,
+  },
+  {
+    path: '/register',
+    element: <RegisterPage />,
+  },
+  {
+    path: '/accept-invite',
+    element: <AcceptInvitePage />,
+  },
+  {
+    path: '/w/:workspaceSlug',
+    element: (
+      <ProtectedRoute>
+        <AppLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      {
+        index: true,
+        element: <Navigate to="people" replace />,
+      },
+      {
+        path: 'people',
+        element: <PeoplePage />,
+      },
+      {
+        path: 'companies',
+        element: <CompaniesPage />,
+      },
+      {
+        path: 'settings/members',
+        element: <MembersPage />,
+      },
+      {
+        path: 'settings/workspace',
+        element: <WorkspaceSettingsPage />,
+      },
+    ],
+  },
+  {
+    path: '*',
+    element: <NotFoundPage />,
+  },
+]);

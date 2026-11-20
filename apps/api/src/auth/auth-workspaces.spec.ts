@@ -14,6 +14,7 @@ import { WorkspaceResponse, InvitationResponse } from '@crm/shared';
 describe('Step 1C — Auth, Workspaces, Members, Invites, and Roles E2E Suite', () => {
   let app: INestApplication;
   let authService: AuthService;
+  let sessionService: SessionService;
   let rateLimitService: RateLimitService;
   let ownerDbClient: Client;
 
@@ -52,6 +53,7 @@ describe('Step 1C — Auth, Workspaces, Members, Invites, and Roles E2E Suite', 
     app.useGlobalFilters(new HttpExceptionFilter());
 
     authService = app.get(AuthService);
+    sessionService = app.get(SessionService);
     rateLimitService = app.get(RateLimitService);
 
     // Isolate rate-limiter prefix for this test run
@@ -609,7 +611,9 @@ describe('Step 1C — Auth, Workspaces, Members, Invites, and Roles E2E Suite', 
         .expect(201);
 
       expect(res.body.email).toBe(inviteeEmail);
-      expect(res.body.inviteLink).toMatch(/^\/invitations\/accept\?token=[a-f0-9]{64}$/);
+      expect(res.body.inviteLink).toMatch(
+        /^http:\/\/localhost:5173\/accept-invite\?token=[a-f0-9]{64}$/,
+      );
     });
 
     it('8.2 invite creation returns 409 if email already belongs to a workspace member', async () => {
@@ -749,6 +753,210 @@ describe('Step 1C — Auth, Workspaces, Members, Invites, and Roles E2E Suite', 
       expect(
         listRes.body.every((inv: InvitationResponse) => inv.id !== invId),
       ).toBe(true);
+    });
+  });
+
+  // ─── 9. Session Security & Edge Cases ─────────────────────────────────────
+
+  describe('9. Session Security & Edge Cases', () => {
+    const extractRawToken = (cookie: string): string =>
+      cookie.replace(`${SessionService.COOKIE_NAME}=`, '').split(';')[0]!;
+
+    it('9.1 expired session returns 401 Unauthorized', async () => {
+      const email = `expired.user.${testRunId}@example.com`;
+      testUsersToClean.push(email);
+
+      const regRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .set('X-Requested-With', 'crm')
+        .send({
+          email,
+          password: 'Password123!',
+          name: 'Expired User',
+          workspaceName: 'Expiry WS',
+        })
+        .expect(201);
+
+      const cookie = getCookie(regRes);
+      const rawToken = extractRawToken(cookie);
+      const tokenHash = sessionService.hashToken(rawToken);
+
+      // Artificially expire the session in the database
+      await ownerDbClient.query(
+        "UPDATE sessions SET expires_at = NOW() - INTERVAL '1 hour' WHERE id = $1",
+        [tokenHash],
+      );
+
+      // Attempting to access protected /auth/me should return 401
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .set('Cookie', cookie)
+        .expect(401);
+
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('9.2 sliding expiry extends a session that is near expiry and updates lastSeenAt', async () => {
+      const email = `sliding.user.${testRunId}@example.com`;
+      testUsersToClean.push(email);
+
+      const regRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .set('X-Requested-With', 'crm')
+        .send({
+          email,
+          password: 'Password123!',
+          name: 'Sliding User',
+          workspaceName: 'Sliding WS',
+        })
+        .expect(201);
+
+      const cookie = getCookie(regRes);
+      const rawToken = extractRawToken(cookie);
+      const tokenHash = sessionService.hashToken(rawToken);
+
+      // Set remaining time to 2 days (< 6 days SLIDE_THRESHOLD) and last_seen_at to 10 min ago (> 5 min TOUCH_THROTTLE)
+      await ownerDbClient.query(
+        "UPDATE sessions SET expires_at = NOW() + INTERVAL '2 days', last_seen_at = NOW() - INTERVAL '10 minutes' WHERE id = $1",
+        [tokenHash],
+      );
+
+      // Request /auth/me triggers touchSessionIfNeeded
+      await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      // Verify the session in the database has been refreshed to ~7 days
+      const updated = await ownerDbClient.query(
+        'SELECT expires_at, last_seen_at FROM sessions WHERE id = $1',
+        [tokenHash],
+      );
+
+      const updatedRow = updated.rows[0];
+      const remainingMs = new Date(updatedRow.expires_at).getTime() - Date.now();
+      const sixDaysMs = 6 * 24 * 60 * 60 * 1000;
+
+      expect(remainingMs).toBeGreaterThan(sixDaysMs);
+      const lastSeenDiffMs = Math.abs(
+        Date.now() - new Date(updatedRow.last_seen_at).getTime(),
+      );
+      expect(lastSeenDiffMs).toBeLessThan(10000); // within 10s of now
+    });
+
+    it('9.3 user A cannot read or delete user B sessions', async () => {
+      await rateLimitService.resetKeysWithPrefix('*');
+
+      const emailA = `session.a.${testRunId}@example.com`;
+      const emailB = `session.b.${testRunId}@example.com`;
+      testUsersToClean.push(emailA, emailB);
+
+      const regResA = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .set('X-Requested-With', 'crm')
+        .send({
+          email: emailA,
+          password: 'Password123!',
+          name: 'User A',
+          workspaceName: 'A WS',
+        })
+        .expect(201);
+
+      const regResB = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .set('X-Requested-With', 'crm')
+        .send({
+          email: emailB,
+          password: 'Password123!',
+          name: 'User B',
+          workspaceName: 'B WS',
+        })
+        .expect(201);
+
+      const userAId = regResA.body.user.id;
+      const rawTokenB = extractRawToken(getCookie(regResB));
+      const tokenHashB = sessionService.hashToken(rawTokenB);
+
+      // 1. User A calls deleteSession targeting User B's token
+      await sessionService.deleteSession(rawTokenB, userAId);
+
+      // Verify User B's session still exists in the database
+      const checkB = await ownerDbClient.query(
+        'SELECT id FROM sessions WHERE id = $1',
+        [tokenHashB],
+      );
+      expect(checkB.rows.length).toBe(1);
+
+      // 2. Direct RLS query: under User A context, querying sessions yields 0 rows for User B's session
+      const appDbClient = new Client({
+        connectionString:
+          process.env.DATABASE_URL ||
+          'postgresql://crm_app:crm_app_secret@localhost:5433/crm_dev',
+      });
+      await appDbClient.connect();
+      try {
+        await appDbClient.query('BEGIN');
+        await appDbClient.query("SELECT set_config('app.user_id', $1, true)", [
+          userAId,
+        ]);
+        const rlsRes = await appDbClient.query(
+          'SELECT * FROM sessions WHERE id = $1',
+          [tokenHashB],
+        );
+        expect(rlsRes.rows.length).toBe(0);
+        await appDbClient.query('COMMIT');
+      } finally {
+        await appDbClient.end();
+      }
+    });
+
+    it('9.4 unexpected internal error returns generic 500 without leaking details', async () => {
+      await rateLimitService.resetKeysWithPrefix('*');
+      const email = `err.user.${testRunId}@example.com`;
+      testUsersToClean.push(email);
+
+      const regRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .set('X-Requested-With', 'crm')
+        .send({
+          email,
+          password: 'Password123!',
+          name: 'Err User',
+          workspaceName: 'Err WS',
+        })
+        .expect(201);
+
+      const cookie = getCookie(regRes);
+
+      // Spy on authService.getMe to simulate an unexpected internal crash containing sensitive info
+      const sensitiveErrorMessage =
+        'FATAL: secret connection leaked: user=super password=s3cr3t_pass host=10.0.0.1';
+      const spy = jest
+        .spyOn(authService, 'getMe')
+        .mockRejectedValueOnce(new Error(sensitiveErrorMessage));
+
+      try {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/auth/me')
+          .set('Cookie', cookie)
+          .expect(500);
+
+        // Verify the exact generic error shape returned by HttpExceptionFilter
+        expect(res.body).toEqual({
+          error: {
+            code: 'INTERNAL_ERROR',
+            message: 'An unexpected error occurred',
+          },
+        });
+
+        // Verify sensitive details are not leaked in the payload
+        const responseString = JSON.stringify(res.body);
+        expect(responseString).not.toContain('FATAL');
+        expect(responseString).not.toContain('s3cr3t_pass');
+        expect(responseString).not.toContain('10.0.0.1');
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 });
