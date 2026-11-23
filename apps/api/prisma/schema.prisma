@@ -189,9 +189,11 @@ model FieldDefinition {
   options     Json?
   position    Int
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  archivedAt  DateTime?       @map("archived_at") @db.Timestamptz
   workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, object, key])
   @@index([workspaceId, object, position])
+  @@index([workspaceId, object, archivedAt])
   @@map("field_definitions")
 }

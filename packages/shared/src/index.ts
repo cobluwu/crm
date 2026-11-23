@@ -4,3 +4,7 @@ export * from './schemas/auth';
 export * from './schemas/workspaces';
 export * from './schemas/members';
 export * from './schemas/invitations';
+export * from './schemas/query';
+export * from './schemas/field-definitions';
+export * from './schemas/companies';
+export * from './schemas/people';

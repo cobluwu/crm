@@ -58,8 +58,11 @@ export class WorkspacesService {
         break; // success — exit retry loop
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('Workspace slug already taken') && attempt < maxRetries - 1) {
-          continue; // next attempt uses a fresh transaction
+        if (msg.includes('Workspace slug already taken')) {
+          if (attempt < maxRetries - 1) {
+            continue; // next attempt uses a fresh transaction
+          }
+          throw new ConflictException('Failed to generate a unique workspace slug');
         }
         throw err;
       }

@@ -45,6 +45,15 @@ vi.mock('../features/workspaces/CreateWorkspaceDialog', () => ({
     open ? <div data-testid="create-ws-dialog" /> : null,
 }));
 
+// cmdk requires ResizeObserver in jsdom environment
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // NoWorkspacePage opens CreateWorkspaceDialog too — same mock works for both.
 
 // ─── 1. Zero-workspace state ──────────────────────────────────────────────────

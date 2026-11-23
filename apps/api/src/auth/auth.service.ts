@@ -91,8 +91,11 @@ export class AuthService implements OnModuleInit {
           // Roll back only to the savepoint so the outer tx stays healthy
           await tx.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${savepointName}`).catch(() => {});
           const errMsg = err instanceof Error ? err.message : String(err);
-          if (errMsg.includes('Workspace slug already taken') && attempt < maxRetries - 1) {
-            continue;
+          if (errMsg.includes('Workspace slug already taken')) {
+            if (attempt < maxRetries - 1) {
+              continue;
+            }
+            throw new ConflictException('Failed to generate a unique workspace slug');
           }
           throw err;
         }

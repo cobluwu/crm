@@ -88,7 +88,12 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
         )}
       >
         {/* Workspace Switcher Header */}
-        <div className="h-11 flex items-center px-2.5 border-b border-stroke justify-between">
+        <div
+          className={cn(
+            'h-11 flex items-center border-b border-stroke',
+            collapsed ? 'justify-center px-0' : 'px-2.5 justify-between',
+          )}
+        >
           {!collapsed ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -163,8 +168,18 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
         </div>
 
         {/* Navigation Items */}
-        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
-          <div className="space-y-0.5">
+        <div
+          className={cn(
+            'flex-1 overflow-y-auto py-3 space-y-4',
+            collapsed ? 'px-1.5 flex flex-col items-center' : 'px-2',
+          )}
+        >
+          <div
+            className={cn(
+              'space-y-0.5',
+              collapsed ? 'flex flex-col items-center border-transparent w-full' : 'w-full',
+            )}
+          >
             {!collapsed && (
               <div className="px-2 py-1 text-[11px] font-medium text-content-faint uppercase tracking-wider">
                 Records
@@ -178,11 +193,13 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
                   to={item.to}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-2.5 rounded px-2 py-1.5 text-xs font-medium transition-colors',
+                      'flex items-center rounded text-xs font-medium transition-colors',
+                      collapsed
+                        ? 'h-9 w-9 justify-center px-0'
+                        : 'gap-2.5 px-2 py-1.5',
                       isActive
                         ? 'bg-surface text-content font-semibold shadow-xs border border-stroke'
                         : 'text-content-muted hover:bg-surface-hover hover:text-content border border-transparent',
-                      collapsed && 'justify-center px-0 py-2',
                     )
                   }
                 >
@@ -202,7 +219,12 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             })}
           </div>
 
-          <div className="space-y-0.5">
+          <div
+            className={cn(
+              'space-y-0.5',
+              collapsed ? 'flex flex-col items-center border-transparent w-full' : 'w-full',
+            )}
+          >
             {!collapsed && (
               <div className="px-2 py-1 text-[11px] font-medium text-content-faint uppercase tracking-wider">
                 Workspace
@@ -216,11 +238,13 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
                   to={item.to}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-2.5 rounded px-2 py-1.5 text-xs font-medium transition-colors',
+                      'flex items-center rounded text-xs font-medium transition-colors',
+                      collapsed
+                        ? 'h-9 w-9 justify-center px-0'
+                        : 'gap-2.5 px-2 py-1.5',
                       isActive
                         ? 'bg-surface text-content font-semibold shadow-xs border border-stroke'
                         : 'text-content-muted hover:bg-surface-hover hover:text-content border border-transparent',
-                      collapsed && 'justify-center px-0 py-2',
                     )
                   }
                 >
@@ -242,13 +266,15 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
         </div>
 
         {/* User Menu Footer */}
-        <div className="p-2 border-t border-stroke">
+        <div className={cn('border-t border-stroke', collapsed ? 'p-2 flex justify-center' : 'p-2')}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 className={cn(
-                  'flex items-center gap-2 w-full rounded p-1.5 hover:bg-surface-hover transition-colors outline-none text-left',
-                  collapsed && 'justify-center p-1',
+                  'flex items-center rounded transition-colors outline-none text-left',
+                  collapsed
+                    ? 'h-9 w-9 justify-center p-0 hover:bg-surface-hover'
+                    : 'gap-2 w-full p-1.5 hover:bg-surface-hover',
                 )}
               >
                 <Avatar name={user?.name} size="sm" />
