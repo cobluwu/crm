@@ -11,10 +11,16 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { AcceptInvitePage } from '../features/auth/AcceptInvitePage';
 import { NoWorkspacePage } from '../features/auth/NoWorkspacePage';
-import { PeoplePage } from '../features/placeholders/PeoplePage';
-import { CompaniesPage } from '../features/placeholders/CompaniesPage';
+import { PeoplePage } from '../features/people/PeoplePage';
+import { PersonDetailPage } from '../features/people/PersonDetailPage';
+import { CompaniesPage } from '../features/companies/CompaniesPage';
+import { CompanyDetailPage } from '../features/companies/CompanyDetailPage';
 import { MembersPage } from '../features/workspaces/MembersPage';
 import { WorkspaceSettingsPage } from '../features/workspaces/WorkspaceSettingsPage';
+import { FieldsSettingsPage } from '../features/settings/FieldsSettingsPage';
+import { PipelineSettingsPage } from '../features/pipelines/PipelineSettingsPage';
+import { DealsPage } from '../features/deals/DealsPage';
+import { DealDetailPage } from '../features/deals/DealDetailPage';
 
 import { HealthPage } from '../features/health/HealthPage';
 
@@ -127,12 +133,36 @@ export const router = createBrowserRouter([
         element: <PeoplePage />,
       },
       {
+        path: 'people/:id',
+        element: <PersonDetailPage />,
+      },
+      {
         path: 'companies',
         element: <CompaniesPage />,
       },
       {
+        path: 'companies/:id',
+        element: <CompanyDetailPage />,
+      },
+      {
+        path: 'deals',
+        element: <DealsPage />,
+      },
+      {
+        path: 'deals/:id',
+        element: <DealDetailPage />,
+      },
+      {
         path: 'settings/members',
         element: <MembersPage />,
+      },
+      {
+        path: 'settings/fields',
+        element: <FieldsSettingsPage />,
+      },
+      {
+        path: 'settings/pipelines',
+        element: <PipelineSettingsPage />,
       },
       {
         path: 'settings/workspace',

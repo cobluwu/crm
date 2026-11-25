@@ -3,8 +3,11 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Users,
   Building2,
+  Briefcase,
   Settings,
   Shield,
+  Sliders,
+  GitBranch,
   ChevronDown,
   Plus,
   LogOut,
@@ -59,6 +62,11 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
       to: `/w/${workspace.slug}/companies`,
       icon: Building2,
     },
+    {
+      label: 'Deals',
+      to: `/w/${workspace.slug}/deals`,
+      icon: Briefcase,
+    },
   ];
 
   const settingsItems = [
@@ -66,6 +74,16 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
       label: 'Members',
       to: `/w/${workspace.slug}/settings/members`,
       icon: Shield,
+    },
+    {
+      label: 'Fields',
+      to: `/w/${workspace.slug}/settings/fields`,
+      icon: Sliders,
+    },
+    {
+      label: 'Pipelines',
+      to: `/w/${workspace.slug}/settings/pipelines`,
+      icon: GitBranch,
     },
     {
       label: 'Workspace',

@@ -11,6 +11,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ToastProvider } from '../components/ui/toast';
 import { AuthProvider } from '../features/auth/auth-context';
 import { NoWorkspacePage } from '../features/auth/NoWorkspacePage';
 import { CommandMenu } from '../features/command-menu/CommandMenu';
@@ -154,10 +155,15 @@ describe('CommandMenu — ESC key handling', () => {
   });
 
   function renderMenu(open: boolean, onOpenChange: (o: boolean) => void) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
-      <MemoryRouter>
-        <CommandMenu open={open} onOpenChange={onOpenChange} />
-      </MemoryRouter>,
+      <QueryClientProvider client={qc}>
+        <ToastProvider>
+          <MemoryRouter>
+            <CommandMenu open={open} onOpenChange={onOpenChange} />
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
     );
   }
 
@@ -165,7 +171,7 @@ describe('CommandMenu — ESC key handling', () => {
     const onOpenChange = vi.fn();
     renderMenu(true, onOpenChange);
 
-    expect(screen.getByPlaceholderText('Type a command or search...')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Type a command or search records...')).toBeTruthy();
 
     fireEvent.keyDown(document, { key: 'Escape' });
 
