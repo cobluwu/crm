@@ -44,17 +44,29 @@ enum FieldType {
   @@map("field_type")
 }
 
+enum PipelineStageType {
+  open
+  won
+  lost
+
+  @@map("pipeline_stage_type")
+}
+
 model User {
-  id               String            @id @default(uuid()) @db.Uuid
-  name             String
-  email            String            @unique
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  credentials      UserCredentials?
-  sessions         Session[]
-  memberships      WorkspaceMember[]
-  sentInvitations  Invitation[]      @relation("InvitedByUser")
-  createdCompanies Company[]         @relation("CompanyCreatedBy")
-  createdPeople    Person[]          @relation("PersonCreatedBy")
+  id                 String             @id @default(uuid()) @db.Uuid
+  name               String
+  email              String             @unique
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  credentials        UserCredentials?
+  sessions           Session[]
+  memberships        WorkspaceMember[]
+  sentInvitations    Invitation[]       @relation("InvitedByUser")
+  createdCompanies   Company[]          @relation("CompanyCreatedBy")
+  createdPeople      Person[]           @relation("PersonCreatedBy")
+  createdPipelines   Pipeline[]         @relation("PipelineCreatedBy")
+  createdDeals       Deal[]             @relation("DealCreatedBy")
+  createdDealPeople  DealPerson[]       @relation("DealPersonCreatedBy")
+  dealStageChanges   DealStageHistory[] @relation("DealStageChangedBy")
 
   @@map("users")
 }
@@ -84,15 +96,20 @@ model Session {
 }
 
 model Workspace {
-  id               String            @id @default(uuid()) @db.Uuid
+  id               String             @id @default(uuid()) @db.Uuid
   name             String
-  slug             String            @unique
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  slug             String             @unique
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
   members          WorkspaceMember[]
   invitations      Invitation[]
   companies        Company[]
   people           Person[]
   fieldDefinitions FieldDefinition[]
+  pipelines        Pipeline[]
+  pipelineStages   PipelineStage[]
+  deals            Deal[]
+  dealPeople       DealPerson[]
+  dealStageHistory DealStageHistory[]
 
   @@map("workspaces")
 }
@@ -104,6 +121,7 @@ model WorkspaceMember {
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownedDeals  Deal[]        @relation("DealOwner")
 
   @@id([workspaceId, userId])
   @@index([userId])
@@ -144,6 +162,7 @@ model Company {
   workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   creator      User      @relation("CompanyCreatedBy", fields: [createdBy], references: [id])
   people       Person[]
+  deals        Deal[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, name])
@@ -154,24 +173,26 @@ model Company {
 }
 
 model Person {
-  id           String    @id @default(uuid()) @db.Uuid
-  workspaceId  String    @map("workspace_id") @db.Uuid
-  firstName    String    @map("first_name")
-  lastName     String?   @map("last_name")
+  id           String       @id @default(uuid()) @db.Uuid
+  workspaceId  String       @map("workspace_id") @db.Uuid
+  firstName    String       @map("first_name")
+  lastName     String?      @map("last_name")
   email        String?
   phone        String?
-  jobTitle     String?   @map("job_title")
+  jobTitle     String?      @map("job_title")
   city         String?
-  companyId    String?   @map("company_id") @db.Uuid
-  customFields Json      @default("{}") @map("custom_fields")
-  createdBy    String    @map("created_by") @db.Uuid
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz
-  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  creator      User      @relation("PersonCreatedBy", fields: [createdBy], references: [id])
-  company      Company?  @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: SetNull)
+  companyId    String?      @map("company_id") @db.Uuid
+  customFields Json         @default("{}") @map("custom_fields")
+  createdBy    String       @map("created_by") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator      User         @relation("PersonCreatedBy", fields: [createdBy], references: [id])
+  company      Company?     @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: SetNull)
+  dealLinks    DealPerson[]
 
+  @@unique([workspaceId, id])
   @@index([workspaceId, companyId])
   @@index([workspaceId, lastName, firstName])
   @@index([workspaceId, deletedAt])
@@ -196,4 +217,138 @@ model FieldDefinition {
   @@index([workspaceId, object, position])
   @@index([workspaceId, object, archivedAt])
   @@map("field_definitions")
+}
+
+model Pipeline {
+  id          String             @id @default(uuid()) @db.Uuid
+  workspaceId String             @map("workspace_id") @db.Uuid
+  name        String
+  description String?
+  isDefault   Boolean            @default(false) @map("is_default")
+  createdBy   String?            @map("created_by") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime?          @map("deleted_at") @db.Timestamptz
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator     User?              @relation("PipelineCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  stages      PipelineStage[]
+  deals       Deal[]
+  fromHistory DealStageHistory[] @relation("HistoryFromPipeline")
+  toHistory   DealStageHistory[] @relation("HistoryToPipeline")
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, deletedAt, createdAt])
+  @@map("pipelines")
+}
+
+model PipelineStage {
+  id          String             @id @default(uuid()) @db.Uuid
+  workspaceId String             @map("workspace_id") @db.Uuid
+  pipelineId  String             @map("pipeline_id") @db.Uuid
+  name        String
+  description String?
+  position    Int
+  color       String             @default("gray")
+  stageType   PipelineStageType  @default(open) @map("stage_type")
+  probability Int                @default(0) @db.SmallInt
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime?          @map("deleted_at") @db.Timestamptz
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pipeline    Pipeline           @relation(fields: [workspaceId, pipelineId], references: [workspaceId, id], onDelete: Cascade)
+  deals       Deal[]
+  fromHistory DealStageHistory[] @relation("HistoryFromStage")
+  toHistory   DealStageHistory[] @relation("HistoryToStage")
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, pipelineId, id])
+  @@index([workspaceId, pipelineId, deletedAt, position])
+  @@map("pipeline_stages")
+}
+
+model Deal {
+  id                String             @id @default(uuid()) @db.Uuid
+  workspaceId       String             @map("workspace_id") @db.Uuid
+  pipelineId        String             @map("pipeline_id") @db.Uuid
+  stageId           String             @map("stage_id") @db.Uuid
+  name              String
+  amount            Decimal?           @db.Decimal(18, 4)
+  currency          String             @default("USD") @db.Char(3)
+  expectedCloseDate DateTime?          @map("expected_close_date") @db.Date
+  closedAt          DateTime?          @map("closed_at") @db.Timestamptz
+  stageEnteredAt    DateTime           @default(now()) @map("stage_entered_at") @db.Timestamptz
+  description       String?
+  lossReason        String?            @map("loss_reason")
+  position          Int                @default(0)
+  version           Int                @default(1)
+  companyId         String?            @map("company_id") @db.Uuid
+  ownerId           String?            @map("owner_id") @db.Uuid
+  createdBy         String             @map("created_by") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt         DateTime?          @map("deleted_at") @db.Timestamptz
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pipeline  Pipeline           @relation(fields: [workspaceId, pipelineId], references: [workspaceId, id], onDelete: NoAction)
+  stage     PipelineStage      @relation(fields: [workspaceId, pipelineId, stageId], references: [workspaceId, pipelineId, id], onDelete: NoAction)
+  company   Company?           @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: SetNull)
+  owner     WorkspaceMember?   @relation("DealOwner", fields: [workspaceId, ownerId], references: [workspaceId, userId], onDelete: SetNull)
+  creator   User               @relation("DealCreatedBy", fields: [createdBy], references: [id])
+  contacts  DealPerson[]
+  history   DealStageHistory[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, pipelineId, id])
+  @@index([workspaceId, pipelineId, deletedAt, stageId, position])
+  @@index([workspaceId, deletedAt, expectedCloseDate])
+  @@index([workspaceId, deletedAt, closedAt])
+  @@index([workspaceId, companyId])
+  @@index([workspaceId, ownerId])
+  @@index([workspaceId, deletedAt, createdAt(sort: Desc)])
+  @@map("deals")
+}
+
+model DealPerson {
+  workspaceId String   @map("workspace_id") @db.Uuid
+  dealId      String   @map("deal_id") @db.Uuid
+  personId    String   @map("person_id") @db.Uuid
+  isPrimary   Boolean  @default(false) @map("is_primary")
+  role        String?
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deal      Deal      @relation(fields: [workspaceId, dealId], references: [workspaceId, id], onDelete: Cascade)
+  person    Person    @relation(fields: [workspaceId, personId], references: [workspaceId, id], onDelete: Cascade)
+  creator   User      @relation("DealPersonCreatedBy", fields: [createdBy], references: [id])
+
+  @@id([workspaceId, dealId, personId])
+  @@index([workspaceId, personId])
+  @@map("deal_people")
+}
+
+model DealStageHistory {
+  id                 String   @id @default(uuid()) @db.Uuid
+  workspaceId        String   @map("workspace_id") @db.Uuid
+  dealId             String   @map("deal_id") @db.Uuid
+  previousPipelineId String?  @map("previous_pipeline_id") @db.Uuid
+  newPipelineId      String   @map("new_pipeline_id") @db.Uuid
+  previousStageId    String?  @map("previous_stage_id") @db.Uuid
+  newStageId         String   @map("new_stage_id") @db.Uuid
+  actorUserId        String   @map("actor_user_id") @db.Uuid
+  changedAt          DateTime @default(now()) @map("changed_at") @db.Timestamptz
+  reason             String?
+  metadata           Json?
+
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deal             Deal           @relation(fields: [workspaceId, dealId], references: [workspaceId, id], onDelete: Cascade)
+  previousPipeline Pipeline?      @relation("HistoryFromPipeline", fields: [workspaceId, previousPipelineId], references: [workspaceId, id], onDelete: NoAction)
+  newPipeline      Pipeline       @relation("HistoryToPipeline", fields: [workspaceId, newPipelineId], references: [workspaceId, id], onDelete: NoAction)
+  previousStage    PipelineStage? @relation("HistoryFromStage", fields: [workspaceId, previousPipelineId, previousStageId], references: [workspaceId, pipelineId, id], onDelete: NoAction)
+  newStage         PipelineStage  @relation("HistoryToStage", fields: [workspaceId, newPipelineId, newStageId], references: [workspaceId, pipelineId, id], onDelete: NoAction)
+  actor            User           @relation("DealStageChangedBy", fields: [actorUserId], references: [id])
+
+  @@index([workspaceId, dealId, changedAt(sort: Desc)])
+  @@index([workspaceId, newPipelineId, newStageId, changedAt])
+  @@map("deal_stage_history")
 }

@@ -8,3 +8,7 @@ export * from './schemas/query';
 export * from './schemas/field-definitions';
 export * from './schemas/companies';
 export * from './schemas/people';
+export * from './schemas/uuid';
+export * from './schemas/currency';
+export * from './schemas/pipelines';
+export * from './schemas/deals';
