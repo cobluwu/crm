@@ -20,13 +20,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const activeWorkspace = workspaces.find((w) => w.slug === workspaceSlug);
 
-  // Clear workspace cache when switching workspaces per Amendment 2
+  // Clear prior workspace query data when switching workspaces per Amendment 2
   useEffect(() => {
     if (workspaceSlug && prevSlugRef.current && prevSlugRef.current !== workspaceSlug) {
-      clearWorkspaceCache();
+      clearWorkspaceCache(activeWorkspace?.id);
     }
     prevSlugRef.current = workspaceSlug;
-  }, [workspaceSlug]);
+  }, [workspaceSlug, activeWorkspace?.id]);
 
   if (isLoading) {
     return (

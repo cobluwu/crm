@@ -202,6 +202,124 @@ describe('API Client', () => {
           body: JSON.stringify({ token: 'tok-123' }),
         }),
       );
+
+      // People endpoints
+      expect(apiEndpoints.people.list('ws-1', 'limit=20')).toBe(
+        '/workspaces/ws-1/people?limit=20',
+      );
+      expect(apiEndpoints.people.get('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/people/p-1',
+      );
+      expect(apiEndpoints.people.create('ws-1')).toBe('/workspaces/ws-1/people');
+      expect(apiEndpoints.people.update('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/people/p-1',
+      );
+      expect(apiEndpoints.people.delete('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/people/p-1',
+      );
+      expect(apiEndpoints.people.bulkDelete('ws-1')).toBe(
+        '/workspaces/ws-1/people/bulk-delete',
+      );
+
+      // Companies endpoints
+      expect(apiEndpoints.companies.list('ws-1')).toBe(
+        '/workspaces/ws-1/companies',
+      );
+      expect(apiEndpoints.companies.get('ws-1', 'c-1')).toBe(
+        '/workspaces/ws-1/companies/c-1',
+      );
+      expect(apiEndpoints.companies.create('ws-1')).toBe(
+        '/workspaces/ws-1/companies',
+      );
+      expect(apiEndpoints.companies.update('ws-1', 'c-1')).toBe(
+        '/workspaces/ws-1/companies/c-1',
+      );
+      expect(apiEndpoints.companies.delete('ws-1', 'c-1')).toBe(
+        '/workspaces/ws-1/companies/c-1',
+      );
+      expect(apiEndpoints.companies.bulkDelete('ws-1')).toBe(
+        '/workspaces/ws-1/companies/bulk-delete',
+      );
+
+      // Field definitions endpoints
+      expect(apiEndpoints.fieldDefinitions.list('ws-1', 'person', true)).toBe(
+        '/workspaces/ws-1/field-definitions?object=person&include_archived=true',
+      );
+      expect(apiEndpoints.fieldDefinitions.create('ws-1')).toBe(
+        '/workspaces/ws-1/field-definitions',
+      );
+      expect(apiEndpoints.fieldDefinitions.update('ws-1', 'fd-1')).toBe(
+        '/workspaces/ws-1/field-definitions/fd-1',
+      );
+      expect(apiEndpoints.fieldDefinitions.delete('ws-1', 'fd-1')).toBe(
+        '/workspaces/ws-1/field-definitions/fd-1',
+      );
+      expect(apiEndpoints.fieldDefinitions.reorder('ws-1')).toBe(
+        '/workspaces/ws-1/field-definitions/reorder',
+      );
+
+      // Pipelines & Stages endpoints
+      expect(apiEndpoints.pipelines.list('ws-1')).toBe('/workspaces/ws-1/pipelines');
+      expect(apiEndpoints.pipelines.get('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1',
+      );
+      expect(apiEndpoints.pipelines.create('ws-1')).toBe('/workspaces/ws-1/pipelines');
+      expect(apiEndpoints.pipelines.update('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1',
+      );
+      expect(apiEndpoints.pipelines.setDefault('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1/default',
+      );
+      expect(apiEndpoints.pipelines.delete('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1',
+      );
+      expect(apiEndpoints.pipelineStages.create('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1/stages',
+      );
+      expect(apiEndpoints.pipelineStages.update('ws-1', 'p-1', 's-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1/stages/s-1',
+      );
+      expect(apiEndpoints.pipelineStages.reorder('ws-1', 'p-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1/stages/reorder',
+      );
+      expect(apiEndpoints.pipelineStages.delete('ws-1', 'p-1', 's-1')).toBe(
+        '/workspaces/ws-1/pipelines/p-1/stages/s-1',
+      );
+    });
+
+    it('forwards JSON body and Content-Type on DELETE when provided', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, movedDeals: 2 }),
+      } as Response);
+
+      await api.delete(apiEndpoints.pipelines.delete('ws-1', 'p-1'), {
+        body: JSON.stringify({ reassign_to_pipeline_id: 'p-2' }),
+      });
+
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        '/api/v1/workspaces/ws-1/pipelines/p-1',
+        expect.objectContaining({
+          method: 'DELETE',
+          body: JSON.stringify({ reassign_to_pipeline_id: 'p-2' }),
+        }),
+      );
+      const headers = fetchSpy.mock.calls[0]![1]?.headers as Headers;
+      expect(headers.get('Content-Type')).toBe('application/json');
+      expect(headers.get('X-Requested-With')).toBe('crm');
+    });
+
+    it('clears crm:columns: from localStorage on logout via clearUserCache', () => {
+      localStorage.setItem('crm:columns:ws1:people', '["first_name"]');
+      localStorage.setItem('crm:columns:ws1:companies', '["name"]');
+      localStorage.setItem('unrelated_key', 'keep_me');
+
+      clearUserCache();
+
+      expect(localStorage.getItem('crm:columns:ws1:people')).toBeNull();
+      expect(localStorage.getItem('crm:columns:ws1:companies')).toBeNull();
+      expect(localStorage.getItem('unrelated_key')).toBe('keep_me');
     });
   });
 });

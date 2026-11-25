@@ -90,6 +90,98 @@ export const apiEndpoints = {
       `/workspaces/${workspaceId}/invitations/${invitationId}`,
     accept: () => '/invitations/accept',
   },
+  people: {
+    list: (workspaceId: string, query?: string) =>
+      `/workspaces/${workspaceId}/people${query ? `?${query}` : ''}`,
+    get: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/people/${id}`,
+    create: (workspaceId: string) => `/workspaces/${workspaceId}/people`,
+    update: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/people/${id}`,
+    delete: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/people/${id}`,
+    bulkDelete: (workspaceId: string) =>
+      `/workspaces/${workspaceId}/people/bulk-delete`,
+  },
+  companies: {
+    list: (workspaceId: string, query?: string) =>
+      `/workspaces/${workspaceId}/companies${query ? `?${query}` : ''}`,
+    get: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/companies/${id}`,
+    create: (workspaceId: string) => `/workspaces/${workspaceId}/companies`,
+    update: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/companies/${id}`,
+    delete: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/companies/${id}`,
+    bulkDelete: (workspaceId: string) =>
+      `/workspaces/${workspaceId}/companies/bulk-delete`,
+  },
+  fieldDefinitions: {
+    list: (
+      workspaceId: string,
+      objectType?: 'person' | 'company',
+      includeArchived?: boolean,
+    ) => {
+      const params = new URLSearchParams();
+      if (objectType) params.set('object', objectType);
+      if (includeArchived) params.set('include_archived', 'true');
+      const qs = params.toString();
+      return `/workspaces/${workspaceId}/field-definitions${qs ? `?${qs}` : ''}`;
+    },
+    create: (workspaceId: string) =>
+      `/workspaces/${workspaceId}/field-definitions`,
+    update: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/field-definitions/${id}`,
+    delete: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/field-definitions/${id}`,
+    reorder: (workspaceId: string) =>
+      `/workspaces/${workspaceId}/field-definitions/reorder`,
+  },
+  pipelines: {
+    list: (workspaceId: string) => `/workspaces/${workspaceId}/pipelines`,
+    get: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/pipelines/${id}`,
+    create: (workspaceId: string) => `/workspaces/${workspaceId}/pipelines`,
+    update: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/pipelines/${id}`,
+    setDefault: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/pipelines/${id}/default`,
+    delete: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/pipelines/${id}`,
+  },
+  pipelineStages: {
+    create: (workspaceId: string, pipelineId: string) =>
+      `/workspaces/${workspaceId}/pipelines/${pipelineId}/stages`,
+    update: (workspaceId: string, pipelineId: string, stageId: string) =>
+      `/workspaces/${workspaceId}/pipelines/${pipelineId}/stages/${stageId}`,
+    reorder: (workspaceId: string, pipelineId: string) =>
+      `/workspaces/${workspaceId}/pipelines/${pipelineId}/stages/reorder`,
+    delete: (workspaceId: string, pipelineId: string, stageId: string) =>
+      `/workspaces/${workspaceId}/pipelines/${pipelineId}/stages/${stageId}`,
+  },
+  deals: {
+    list: (workspaceId: string, query?: string) =>
+      `/workspaces/${workspaceId}/deals${query ? `?${query}` : ''}`,
+    get: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/deals/${id}`,
+    create: (workspaceId: string) => `/workspaces/${workspaceId}/deals`,
+    update: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/deals/${id}`,
+    move: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/deals/${id}/move`,
+    delete: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/deals/${id}`,
+    bulkDelete: (workspaceId: string) =>
+      `/workspaces/${workspaceId}/deals/bulk-delete`,
+    history: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/deals/${id}/history`,
+    addContact: (workspaceId: string, id: string) =>
+      `/workspaces/${workspaceId}/deals/${id}/contacts`,
+    updateContact: (workspaceId: string, id: string, personId: string) =>
+      `/workspaces/${workspaceId}/deals/${id}/contacts/${personId}`,
+    removeContact: (workspaceId: string, id: string, personId: string) =>
+      `/workspaces/${workspaceId}/deals/${id}/contacts/${personId}`,
+  },
   health: () => '/health',
 } as const;
 
