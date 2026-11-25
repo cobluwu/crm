@@ -52,6 +52,32 @@ enum PipelineStageType {
   @@map("pipeline_stage_type")
 }
 
+enum TaskStatus {
+  open
+  completed
+
+  @@map("task_status")
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+  urgent
+
+  @@map("task_priority")
+}
+
+enum ActivityEventType {
+  note_created
+  task_created
+  task_completed
+  task_reopened
+  deal_updated
+
+  @@map("activity_event_type")
+}
+
 model User {
   id                 String             @id @default(uuid()) @db.Uuid
   name               String
@@ -67,6 +93,10 @@ model User {
   createdDeals       Deal[]             @relation("DealCreatedBy")
   createdDealPeople  DealPerson[]       @relation("DealPersonCreatedBy")
   dealStageChanges   DealStageHistory[] @relation("DealStageChangedBy")
+  createdNotes       Note[]             @relation("NoteCreatedBy")
+  createdTasks       Task[]             @relation("TaskCreatedBy")
+  completedTasks     Task[]             @relation("TaskCompletedBy")
+  activityEvents     ActivityEvent[]    @relation("ActivityActor")
 
   @@map("users")
 }
@@ -110,6 +140,9 @@ model Workspace {
   deals            Deal[]
   dealPeople       DealPerson[]
   dealStageHistory DealStageHistory[]
+  notes            Note[]
+  tasks            Task[]
+  activityEvents   ActivityEvent[]
 
   @@map("workspaces")
 }
@@ -120,8 +153,9 @@ model WorkspaceMember {
   role        WorkspaceRole @default(member)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ownedDeals  Deal[]        @relation("DealOwner")
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownedDeals    Deal[]        @relation("DealOwner")
+  assignedTasks Task[]        @relation("TaskAssignee")
 
   @@id([workspaceId, userId])
   @@index([userId])
@@ -160,9 +194,12 @@ model Company {
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz
   workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  creator      User      @relation("CompanyCreatedBy", fields: [createdBy], references: [id])
-  people       Person[]
-  deals        Deal[]
+  creator        User            @relation("CompanyCreatedBy", fields: [createdBy], references: [id])
+  people         Person[]
+  deals          Deal[]
+  notes          Note[]
+  tasks          Task[]
+  activityEvents ActivityEvent[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, name])
@@ -189,8 +226,11 @@ model Person {
   deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz
   workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   creator      User         @relation("PersonCreatedBy", fields: [createdBy], references: [id])
-  company      Company?     @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: SetNull)
-  dealLinks    DealPerson[]
+  company        Company?        @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: SetNull)
+  dealLinks      DealPerson[]
+  notes          Note[]
+  tasks          Task[]
+  activityEvents ActivityEvent[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, companyId])
@@ -294,8 +334,11 @@ model Deal {
   company   Company?           @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: SetNull)
   owner     WorkspaceMember?   @relation("DealOwner", fields: [workspaceId, ownerId], references: [workspaceId, userId], onDelete: SetNull)
   creator   User               @relation("DealCreatedBy", fields: [createdBy], references: [id])
-  contacts  DealPerson[]
-  history   DealStageHistory[]
+  contacts       DealPerson[]
+  history        DealStageHistory[]
+  notes          Note[]
+  tasks          Task[]
+  activityEvents ActivityEvent[]
 
   @@unique([workspaceId, id])
   @@unique([workspaceId, pipelineId, id])
@@ -351,4 +394,102 @@ model DealStageHistory {
   @@index([workspaceId, dealId, changedAt(sort: Desc)])
   @@index([workspaceId, newPipelineId, newStageId, changedAt])
   @@map("deal_stage_history")
+}
+
+model Note {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  dealId             String?   @map("deal_id") @db.Uuid
+  personId           String?   @map("person_id") @db.Uuid
+  companyId          String?   @map("company_id") @db.Uuid
+  body               String
+  createdBy          String?   @map("created_by") @db.Uuid
+  creatorDisplayName String?   @map("creator_display_name")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deal           Deal?           @relation(fields: [workspaceId, dealId], references: [workspaceId, id], onDelete: Cascade)
+  person         Person?         @relation(fields: [workspaceId, personId], references: [workspaceId, id], onDelete: Cascade)
+  company        Company?        @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: Cascade)
+  creator        User?           @relation("NoteCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  activityEvents ActivityEvent[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, dealId, deletedAt, createdAt(sort: Desc)])
+  @@index([workspaceId, personId, deletedAt, createdAt(sort: Desc)])
+  @@index([workspaceId, companyId, deletedAt, createdAt(sort: Desc)])
+  @@map("notes")
+}
+
+model Task {
+  id                     String       @id @default(uuid()) @db.Uuid
+  workspaceId            String       @map("workspace_id") @db.Uuid
+  title                  String
+  description            String?
+  status                 TaskStatus   @default(open)
+  priority               TaskPriority @default(medium)
+  dueDate                DateTime?    @map("due_date") @db.Date
+  dueAt                  DateTime?    @map("due_at") @db.Timestamptz
+  completedAt            DateTime?    @map("completed_at") @db.Timestamptz
+  completedBy            String?      @map("completed_by") @db.Uuid
+  completedByDisplayName String?      @map("completed_by_display_name")
+  assigneeId             String?      @map("assignee_id") @db.Uuid
+  dealId                 String?      @map("deal_id") @db.Uuid
+  personId               String?      @map("person_id") @db.Uuid
+  companyId              String?      @map("company_id") @db.Uuid
+  version                Int          @default(1)
+  createdBy              String?      @map("created_by") @db.Uuid
+  creatorDisplayName     String?      @map("creator_display_name")
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt              DateTime?    @map("deleted_at") @db.Timestamptz
+
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assignee       WorkspaceMember? @relation("TaskAssignee", fields: [workspaceId, assigneeId], references: [workspaceId, userId], onDelete: SetNull)
+  deal           Deal?            @relation(fields: [workspaceId, dealId], references: [workspaceId, id], onDelete: Cascade)
+  person         Person?          @relation(fields: [workspaceId, personId], references: [workspaceId, id], onDelete: Cascade)
+  company        Company?         @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: Cascade)
+  creator        User?            @relation("TaskCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  completer      User?            @relation("TaskCompletedBy", fields: [completedBy], references: [id], onDelete: SetNull)
+  activityEvents ActivityEvent[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, deletedAt, status, dueDate])
+  @@index([workspaceId, assigneeId, deletedAt, status, dueDate])
+  @@index([workspaceId, dealId, deletedAt, status, createdAt(sort: Desc)])
+  @@index([workspaceId, personId, deletedAt, status, createdAt(sort: Desc)])
+  @@index([workspaceId, companyId, deletedAt, status, createdAt(sort: Desc)])
+  @@map("tasks")
+}
+
+model ActivityEvent {
+  id               String            @id @default(uuid()) @db.Uuid
+  workspaceId      String            @map("workspace_id") @db.Uuid
+  eventType        ActivityEventType @map("event_type")
+  actorUserId      String?           @map("actor_user_id") @db.Uuid
+  actorDisplayName String?           @map("actor_display_name")
+  dealId           String?           @map("deal_id") @db.Uuid
+  personId         String?           @map("person_id") @db.Uuid
+  companyId        String?           @map("company_id") @db.Uuid
+  noteId           String?           @map("note_id") @db.Uuid
+  taskId           String?           @map("task_id") @db.Uuid
+  occurredAt       DateTime          @default(now()) @map("occurred_at") @db.Timestamptz
+  metadata         Json?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation("ActivityActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  deal      Deal?     @relation(fields: [workspaceId, dealId], references: [workspaceId, id], onDelete: Cascade)
+  person    Person?   @relation(fields: [workspaceId, personId], references: [workspaceId, id], onDelete: Cascade)
+  company   Company?  @relation(fields: [workspaceId, companyId], references: [workspaceId, id], onDelete: Cascade)
+  note      Note?     @relation(fields: [workspaceId, noteId], references: [workspaceId, id], onDelete: SetNull)
+  task      Task?     @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: SetNull)
+
+  @@index([workspaceId, dealId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, personId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, companyId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, noteId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, taskId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@map("activity_events")
 }
