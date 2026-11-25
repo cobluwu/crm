@@ -458,6 +458,71 @@ describe('Milestone 2 Phase 2G.1 — Notes, Tasks & Activity Schema, RLS, FKs & 
             workspaceId: acmeWorkspaceId,
             title: 'Completed without timestamp',
             status: 'completed',
+            completedByDisplayName: 'Alice',
+            createdBy: aliceId,
+          },
+        }),
+      ),
+    ).rejects.toThrow(CHECK_ERROR_REGEX);
+
+    // tasks_completed_consistency_check: completed with NULL completed_by_display_name
+    await expect(
+      runFail((tx) =>
+        tx.task.create({
+          data: {
+            workspaceId: acmeWorkspaceId,
+            title: 'Completed without display name',
+            status: 'completed',
+            completedAt: new Date(),
+            completedByDisplayName: null,
+            createdBy: aliceId,
+          },
+        }),
+      ),
+    ).rejects.toThrow(CHECK_ERROR_REGEX);
+
+    // tasks_completed_consistency_check: completed with whitespace-only completed_by_display_name
+    await expect(
+      runFail((tx) =>
+        tx.task.create({
+          data: {
+            workspaceId: acmeWorkspaceId,
+            title: 'Completed with blank display name',
+            status: 'completed',
+            completedAt: new Date(),
+            completedByDisplayName: '   ',
+            createdBy: aliceId,
+          },
+        }),
+      ),
+    ).rejects.toThrow(CHECK_ERROR_REGEX);
+
+    // tasks_completed_consistency_check: completed with NULL completed_by but valid display-name is accepted
+    await withWorkspace(prisma, { userId: aliceId, workspaceId: acmeWorkspaceId }, async (tx) => {
+      const created = await tx.task.create({
+        data: {
+          workspaceId: acmeWorkspaceId,
+          title: 'Completed with null user fk and valid snapshot',
+          status: 'completed',
+          completedAt: new Date(),
+          completedBy: null,
+          completedByDisplayName: 'Former Member',
+          createdBy: aliceId,
+        },
+      });
+      expect(created.completedBy).toBeNull();
+      expect(created.completedByDisplayName).toBe('Former Member');
+    });
+
+    // tasks_completed_consistency_check: open with completed_at
+    await expect(
+      runFail((tx) =>
+        tx.task.create({
+          data: {
+            workspaceId: acmeWorkspaceId,
+            title: 'Open with completedAt',
+            status: 'open',
+            completedAt: new Date(),
             createdBy: aliceId,
           },
         }),
@@ -473,6 +538,21 @@ describe('Milestone 2 Phase 2G.1 — Notes, Tasks & Activity Schema, RLS, FKs & 
             title: 'Open with completer',
             status: 'open',
             completedBy: aliceId,
+            createdBy: aliceId,
+          },
+        }),
+      ),
+    ).rejects.toThrow(CHECK_ERROR_REGEX);
+
+    // tasks_completed_consistency_check: open with completed_by_display_name
+    await expect(
+      runFail((tx) =>
+        tx.task.create({
+          data: {
+            workspaceId: acmeWorkspaceId,
+            title: 'Open with completer display name',
+            status: 'open',
+            completedByDisplayName: 'Alice',
             createdBy: aliceId,
           },
         }),
