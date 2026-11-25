@@ -320,9 +320,19 @@ export class CompaniesService {
     id: string,
   ): Promise<{ success: boolean }> {
     return withWorkspace(this.prisma, { userId, workspaceId }, async (tx) => {
-      const company = await tx.company.findFirst({
-        where: { id, workspaceId, deletedAt: null },
-      });
+      // Serialize with deal/pipeline/contact mutations to prevent TOCTOU & lock-order deadlocks
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended('pipelines:' || ${workspaceId}, 0))
+      `;
+
+      const [company] = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id
+        FROM companies
+        WHERE workspace_id = ${workspaceId}::uuid
+          AND id = ${id}::uuid
+          AND deleted_at IS NULL
+        FOR UPDATE
+      `;
       if (!company) {
         throw new NotFoundException('Company not found');
       }
@@ -336,6 +346,11 @@ export class CompaniesService {
       });
 
       await tx.person.updateMany({
+        where: { companyId: id, workspaceId, deletedAt: null },
+        data: { companyId: null },
+      });
+
+      await tx.deal.updateMany({
         where: { companyId: id, workspaceId, deletedAt: null },
         data: { companyId: null },
       });
@@ -354,22 +369,50 @@ export class CompaniesService {
     }
 
     return withWorkspace(this.prisma, { userId, workspaceId }, async (tx) => {
+      // Serialize with deal/pipeline/contact mutations to prevent TOCTOU & lock-order deadlocks
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended('pipelines:' || ${workspaceId}, 0))
+      `;
+
+      const lockedCompanies = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id
+        FROM companies
+        WHERE workspace_id = ${workspaceId}::uuid
+          AND id = ANY(${ids}::uuid[])
+          AND deleted_at IS NULL
+        ORDER BY id ASC
+        FOR UPDATE
+      `;
+      if (lockedCompanies.length === 0) {
+        return { deleted: 0 };
+      }
+
+      const lockedIds = lockedCompanies.map((c) => c.id);
       const now = new Date();
 
       // Only delete companies belonging to this workspace and currently not deleted
       const updated = await tx.company.updateMany({
         where: {
-          id: { in: ids },
+          id: { in: lockedIds },
           workspaceId,
           deletedAt: null,
         },
         data: { deletedAt: now },
       });
 
-      // Nullify company_id on their people in the same transaction
+      // Nullify company_id on their people and deals in the same transaction
       await tx.person.updateMany({
         where: {
-          companyId: { in: ids },
+          companyId: { in: lockedIds },
+          workspaceId,
+          deletedAt: null,
+        },
+        data: { companyId: null },
+      });
+
+      await tx.deal.updateMany({
+        where: {
+          companyId: { in: lockedIds },
           workspaceId,
           deletedAt: null,
         },

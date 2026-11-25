@@ -1,16 +1,25 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, FieldDefinition } from '@prisma/client';
 import { FilterItem, ListFilterOp } from '@crm/shared';
+import { isValidUuid } from '../../common/utils/uuid';
+
+export type RecordFilterOp = ListFilterOp | 'gte' | 'lte';
+
+export interface RecordFilterItem {
+  field: string;
+  op: RecordFilterOp;
+  value?: unknown;
+}
 
 export interface QueryBuildOptions {
-  objectType: 'company' | 'person';
+  objectType: 'company' | 'person' | 'deal';
   workspaceId: string;
   limit: number;
   offset: number;
   search?: string;
   sortBy: string;
   sortOrder: 'asc' | 'desc';
-  filters?: FilterItem[];
+  filters?: Array<FilterItem | RecordFilterItem>;
   activeDefinitions: FieldDefinition[];
 }
 
@@ -21,14 +30,11 @@ export interface BuiltRecordQueries {
 
 interface CoreFieldConfig {
   column: Prisma.Sql;
-  type: 'string' | 'number' | 'date' | 'uuid';
+  type: 'string' | 'number' | 'decimal' | 'date' | 'date_only' | 'uuid';
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function validateUuid(val: unknown, fieldName: string): string {
-  if (typeof val !== 'string' || !UUID_REGEX.test(val)) {
+  if (!isValidUuid(val)) {
     throw new BadRequestException(
       `Filter value for "${fieldName}" must be a valid UUID`,
     );
@@ -37,7 +43,7 @@ function validateUuid(val: unknown, fieldName: string): string {
 }
 
 const ISO_DATE_REGEX =
-  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|([+-])(\d{2}):?(\d{2}))?)?$/;
 
 function validateIsoDate(val: unknown, fieldName: string): string {
   if (typeof val !== 'string') {
@@ -46,8 +52,49 @@ function validateIsoDate(val: unknown, fieldName: string): string {
     );
   }
   const trimmed = val.trim();
-  const timestamp = Date.parse(trimmed);
-  if (isNaN(timestamp) || !ISO_DATE_REGEX.test(trimmed)) {
+  const match = ISO_DATE_REGEX.exec(trimmed);
+  if (!match) {
+    throw new BadRequestException(
+      `Filter value for "${fieldName}" must be a valid ISO-8601 date string`,
+    );
+  }
+
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== m - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    throw new BadRequestException(
+      `Filter value for "${fieldName}" must be a valid ISO-8601 date string`,
+    );
+  }
+
+  if (match[4] !== undefined) {
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = match[6] !== undefined ? Number(match[6]) : 0;
+    if (hour > 23 || minute > 59 || second > 59) {
+      throw new BadRequestException(
+        `Filter value for "${fieldName}" must be a valid ISO-8601 date string`,
+      );
+    }
+  }
+
+  if (match[8] !== undefined) {
+    const tzHour = Number(match[8]);
+    const tzMin = Number(match[9]);
+    if (tzHour > 23 || tzMin > 59) {
+      throw new BadRequestException(
+        `Filter value for "${fieldName}" must be a valid ISO-8601 date string`,
+      );
+    }
+  }
+
+  if (isNaN(Date.parse(trimmed))) {
     throw new BadRequestException(
       `Filter value for "${fieldName}" must be a valid ISO-8601 date string`,
     );
@@ -82,6 +129,81 @@ function validateBoolean(val: unknown, fieldName: string): boolean {
     `Filter value for "${fieldName}" must be a boolean`,
   );
 }
+
+function validateDecimal(val: unknown, fieldName: string): string {
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) {
+      throw new BadRequestException(
+        `Filter value for "${fieldName}" must be a finite number`,
+      );
+    }
+    const raw = val.toString();
+    if (/[eE]/.test(raw)) {
+      throw new BadRequestException(
+        `Filter value for "${fieldName}" must be a standard decimal value`,
+      );
+    }
+    return raw;
+  }
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  throw new BadRequestException(
+    `Filter value for "${fieldName}" must be a valid decimal number`,
+  );
+}
+
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function validateCalendarDateOnly(val: unknown, fieldName: string): string {
+  if (typeof val !== 'string') {
+    throw new BadRequestException(
+      `Filter value for "${fieldName}" must be a YYYY-MM-DD calendar date`,
+    );
+  }
+  const trimmed = val.trim();
+  if (!DATE_ONLY_REGEX.test(trimmed)) {
+    throw new BadRequestException(
+      `Filter value for "${fieldName}" must be a YYYY-MM-DD calendar date`,
+    );
+  }
+  const [y, m, d] = trimmed.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== m! - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    throw new BadRequestException(
+      `Filter value for "${fieldName}" must be a valid YYYY-MM-DD calendar date`,
+    );
+  }
+  return trimmed;
+}
+
+const DEAL_CORE_FIELDS: Record<string, CoreFieldConfig> = {
+  id: { column: Prisma.sql`d.id`, type: 'uuid' },
+  pipeline_id: { column: Prisma.sql`d.pipeline_id`, type: 'uuid' },
+  stage_id: { column: Prisma.sql`d.stage_id`, type: 'uuid' },
+  name: { column: Prisma.sql`d.name`, type: 'string' },
+  amount: { column: Prisma.sql`d.amount`, type: 'decimal' },
+  currency: { column: Prisma.sql`d.currency`, type: 'string' },
+  expected_close_date: {
+    column: Prisma.sql`d.expected_close_date`,
+    type: 'date_only',
+  },
+  closed_at: { column: Prisma.sql`d.closed_at`, type: 'date' },
+  stage_entered_at: { column: Prisma.sql`d.stage_entered_at`, type: 'date' },
+  position: { column: Prisma.sql`d.position`, type: 'number' },
+  company_id: { column: Prisma.sql`d.company_id`, type: 'uuid' },
+  owner_id: { column: Prisma.sql`d.owner_id`, type: 'uuid' },
+  created_by: { column: Prisma.sql`d.created_by`, type: 'uuid' },
+  created_at: { column: Prisma.sql`d.created_at`, type: 'date' },
+  updated_at: { column: Prisma.sql`d.updated_at`, type: 'date' },
+};
 
 const COMPANY_CORE_FIELDS: Record<string, CoreFieldConfig> = {
   id: { column: Prisma.sql`c.id`, type: 'uuid' },
@@ -138,8 +260,17 @@ export function buildRecordQueries(options: QueryBuildOptions): BuiltRecordQueri
     sortOrder.toLowerCase() === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
 
   const isCompany = objectType === 'company';
-  const tableAlias = isCompany ? Prisma.sql`c` : Prisma.sql`p`;
-  const coreFieldsMap = isCompany ? COMPANY_CORE_FIELDS : PERSON_CORE_FIELDS;
+  const isDeal = objectType === 'deal';
+  const tableAlias = isCompany
+    ? Prisma.sql`c`
+    : isDeal
+      ? Prisma.sql`d`
+      : Prisma.sql`p`;
+  const coreFieldsMap = isCompany
+    ? COMPANY_CORE_FIELDS
+    : isDeal
+      ? DEAL_CORE_FIELDS
+      : PERSON_CORE_FIELDS;
 
   // Active custom field map (excludes archived)
   const activeCustomFieldMap = new Map<string, FieldDefinition>();
@@ -169,6 +300,10 @@ export function buildRecordQueries(options: QueryBuildOptions): BuiltRecordQueri
     if (isCompany) {
       whereConditions.push(
         Prisma.sql`(c.name ILIKE ${pattern} OR (c.domain IS NOT NULL AND c.domain ILIKE ${pattern}))`,
+      );
+    } else if (isDeal) {
+      whereConditions.push(
+        Prisma.sql`(d.name ILIKE ${pattern} OR (d.description IS NOT NULL AND d.description ILIKE ${pattern}))`,
       );
     } else {
       whereConditions.push(
@@ -248,6 +383,69 @@ export function buildRecordQueries(options: QueryBuildOptions): BuiltRecordQueri
     `;
 
     return { itemsQuery, countQuery };
+  } else if (isDeal) {
+    const itemsQuery = Prisma.sql`
+      SELECT
+        d.id,
+        d.workspace_id AS "workspaceId",
+        d.pipeline_id AS "pipelineId",
+        d.stage_id AS "stageId",
+        d.name,
+        d.amount::text AS amount,
+        d.currency,
+        to_char(d.expected_close_date, 'YYYY-MM-DD') AS "expectedCloseDate",
+        d.closed_at AS "closedAt",
+        d.stage_entered_at AS "stageEnteredAt",
+        d.description,
+        d.loss_reason AS "lossReason",
+        d.position,
+        d.version,
+        d.company_id AS "companyId",
+        d.owner_id AS "ownerId",
+        d.created_by AS "createdBy",
+        d.created_at AS "createdAt",
+        d.updated_at AS "updatedAt",
+        p.name AS "pipeline_name",
+        s.name AS "stage_name",
+        s.stage_type AS "stage_type",
+        s.probability AS "stage_probability",
+        s.color AS "stage_color",
+        s.position AS "stage_position",
+        c.id AS "comp_id",
+        c.name AS "comp_name",
+        c.domain AS "comp_domain",
+        u.id AS "owner_user_id",
+        u.name AS "owner_name",
+        u.email AS "owner_email"
+      FROM deals d
+      INNER JOIN pipelines p
+        ON p.id = d.pipeline_id
+       AND p.workspace_id = d.workspace_id
+      INNER JOIN pipeline_stages s
+        ON s.id = d.stage_id
+       AND s.pipeline_id = d.pipeline_id
+       AND s.workspace_id = d.workspace_id
+      LEFT JOIN companies c
+        ON c.id = d.company_id
+       AND c.workspace_id = d.workspace_id
+       AND c.deleted_at IS NULL
+      LEFT JOIN workspace_members wm
+        ON wm.workspace_id = d.workspace_id
+       AND wm.user_id = d.owner_id
+      LEFT JOIN users u
+        ON u.id = wm.user_id
+      WHERE ${whereClause}
+      ORDER BY ${sortExpr} ${orderDirection} NULLS LAST, d.id ASC
+      LIMIT ${safeLimit} OFFSET ${safeOffset}
+    `;
+
+    const countQuery = Prisma.sql`
+      SELECT COUNT(*)::int AS count
+      FROM deals d
+      WHERE ${whereClause}
+    `;
+
+    return { itemsQuery, countQuery };
   } else {
     const itemsQuery = Prisma.sql`
       SELECT 
@@ -290,7 +488,7 @@ export function buildRecordQueries(options: QueryBuildOptions): BuiltRecordQueri
 function buildFilterCondition(
   tableAlias: Prisma.Sql,
   fieldName: string,
-  op: ListFilterOp,
+  op: RecordFilterOp,
   value: unknown,
   coreField?: CoreFieldConfig,
   customDef?: FieldDefinition,
@@ -326,6 +524,14 @@ function buildFilterCondition(
           const num = validateNumber(value, fieldName);
           return Prisma.sql`${col} = ${num}`;
         }
+        if (type === 'decimal') {
+          const dec = validateDecimal(value, fieldName);
+          return Prisma.sql`${col} = ${dec}::numeric`;
+        }
+        if (type === 'date_only') {
+          const dateOnly = validateCalendarDateOnly(value, fieldName);
+          return Prisma.sql`${col} = ${dateOnly}::date`;
+        }
         if (type === 'date') {
           const isoDate = validateIsoDate(value, fieldName);
           return Prisma.sql`${col} = ${isoDate}::timestamptz`;
@@ -341,6 +547,14 @@ function buildFilterCondition(
           const num = validateNumber(value, fieldName);
           return Prisma.sql`(${col} IS NULL OR ${col} != ${num})`;
         }
+        if (type === 'decimal') {
+          const dec = validateDecimal(value, fieldName);
+          return Prisma.sql`(${col} IS NULL OR ${col} != ${dec}::numeric)`;
+        }
+        if (type === 'date_only') {
+          const dateOnly = validateCalendarDateOnly(value, fieldName);
+          return Prisma.sql`(${col} IS NULL OR ${col} != ${dateOnly}::date)`;
+        }
         if (type === 'date') {
           const isoDate = validateIsoDate(value, fieldName);
           return Prisma.sql`(${col} IS NULL OR ${col} != ${isoDate}::timestamptz)`;
@@ -348,9 +562,9 @@ function buildFilterCondition(
         return Prisma.sql`(${col} IS NULL OR ${col} != ${String(value)})`;
 
       case 'contains':
-        if (type === 'uuid') {
+        if (type !== 'string') {
           throw new BadRequestException(
-            `Operator "contains" is not supported on UUID field "${fieldName}"`,
+            `Operator "contains" is only supported on text fields, not "${fieldName}"`,
           );
         }
         return Prisma.sql`${col} ILIKE ${'%' + escapeIlike(String(value ?? '')) + '%'}`;
@@ -360,6 +574,14 @@ function buildFilterCondition(
           const num = validateNumber(value, fieldName);
           return Prisma.sql`${col} > ${num}`;
         }
+        if (type === 'decimal') {
+          const dec = validateDecimal(value, fieldName);
+          return Prisma.sql`${col} > ${dec}::numeric`;
+        }
+        if (type === 'date_only') {
+          const dateOnly = validateCalendarDateOnly(value, fieldName);
+          return Prisma.sql`${col} > ${dateOnly}::date`;
+        }
         if (type === 'date') {
           const isoDate = validateIsoDate(value, fieldName);
           return Prisma.sql`${col} > ${isoDate}::timestamptz`;
@@ -368,10 +590,39 @@ function buildFilterCondition(
           `Operator "gt" is not supported on field "${fieldName}"`,
         );
 
+      case 'gte':
+        if (type === 'number') {
+          const num = validateNumber(value, fieldName);
+          return Prisma.sql`${col} >= ${num}`;
+        }
+        if (type === 'decimal') {
+          const dec = validateDecimal(value, fieldName);
+          return Prisma.sql`${col} >= ${dec}::numeric`;
+        }
+        if (type === 'date_only') {
+          const dateOnly = validateCalendarDateOnly(value, fieldName);
+          return Prisma.sql`${col} >= ${dateOnly}::date`;
+        }
+        if (type === 'date') {
+          const isoDate = validateIsoDate(value, fieldName);
+          return Prisma.sql`${col} >= ${isoDate}::timestamptz`;
+        }
+        throw new BadRequestException(
+          `Operator "gte" is not supported on field "${fieldName}"`,
+        );
+
       case 'lt':
         if (type === 'number') {
           const num = validateNumber(value, fieldName);
           return Prisma.sql`${col} < ${num}`;
+        }
+        if (type === 'decimal') {
+          const dec = validateDecimal(value, fieldName);
+          return Prisma.sql`${col} < ${dec}::numeric`;
+        }
+        if (type === 'date_only') {
+          const dateOnly = validateCalendarDateOnly(value, fieldName);
+          return Prisma.sql`${col} < ${dateOnly}::date`;
         }
         if (type === 'date') {
           const isoDate = validateIsoDate(value, fieldName);
@@ -379,6 +630,27 @@ function buildFilterCondition(
         }
         throw new BadRequestException(
           `Operator "lt" is not supported on field "${fieldName}"`,
+        );
+
+      case 'lte':
+        if (type === 'number') {
+          const num = validateNumber(value, fieldName);
+          return Prisma.sql`${col} <= ${num}`;
+        }
+        if (type === 'decimal') {
+          const dec = validateDecimal(value, fieldName);
+          return Prisma.sql`${col} <= ${dec}::numeric`;
+        }
+        if (type === 'date_only') {
+          const dateOnly = validateCalendarDateOnly(value, fieldName);
+          return Prisma.sql`${col} <= ${dateOnly}::date`;
+        }
+        if (type === 'date') {
+          const isoDate = validateIsoDate(value, fieldName);
+          return Prisma.sql`${col} <= ${isoDate}::timestamptz`;
+        }
+        throw new BadRequestException(
+          `Operator "lte" is not supported on field "${fieldName}"`,
         );
 
       case 'in': {
@@ -390,6 +662,14 @@ function buildFilterCondition(
         if (type === 'number') {
           const nums = arr.map((item) => validateNumber(item, fieldName));
           return Prisma.sql`${col} = ANY(${nums}::numeric[])`;
+        }
+        if (type === 'decimal') {
+          const decs = arr.map((item) => validateDecimal(item, fieldName));
+          return Prisma.sql`${col} = ANY(${decs}::numeric[])`;
+        }
+        if (type === 'date_only') {
+          const dates = arr.map((item) => validateCalendarDateOnly(item, fieldName));
+          return Prisma.sql`${col} = ANY(${dates}::date[])`;
         }
         if (type === 'date') {
           const dates = arr.map((item) => validateIsoDate(item, fieldName));
@@ -479,6 +759,23 @@ function buildFilterCondition(
           `Operator "gt" is only valid on number, date, or currency custom fields`,
         );
 
+      case 'gte':
+        if (defType === 'number') {
+          const num = validateNumber(value, fieldName);
+          return Prisma.sql`(${tableAlias}.custom_fields ->> ${key})::numeric >= ${num}`;
+        }
+        if (defType === 'date') {
+          const isoDate = validateIsoDate(value, fieldName);
+          return Prisma.sql`(${tableAlias}.custom_fields ->> ${key})::timestamptz >= ${isoDate}::timestamptz`;
+        }
+        if (defType === 'currency') {
+          const num = validateNumber(value, fieldName);
+          return Prisma.sql`(${tableAlias}.custom_fields -> ${key} ->> 'amount')::numeric >= ${num}`;
+        }
+        throw new BadRequestException(
+          `Operator "gte" is only valid on number, date, or currency custom fields`,
+        );
+
       case 'lt':
         if (defType === 'number') {
           const num = validateNumber(value, fieldName);
@@ -494,6 +791,23 @@ function buildFilterCondition(
         }
         throw new BadRequestException(
           `Operator "lt" is only valid on number, date, or currency custom fields`,
+        );
+
+      case 'lte':
+        if (defType === 'number') {
+          const num = validateNumber(value, fieldName);
+          return Prisma.sql`(${tableAlias}.custom_fields ->> ${key})::numeric <= ${num}`;
+        }
+        if (defType === 'date') {
+          const isoDate = validateIsoDate(value, fieldName);
+          return Prisma.sql`(${tableAlias}.custom_fields ->> ${key})::timestamptz <= ${isoDate}::timestamptz`;
+        }
+        if (defType === 'currency') {
+          const num = validateNumber(value, fieldName);
+          return Prisma.sql`(${tableAlias}.custom_fields -> ${key} ->> 'amount')::numeric <= ${num}`;
+        }
+        throw new BadRequestException(
+          `Operator "lte" is only valid on number, date, or currency custom fields`,
         );
 
       case 'in': {

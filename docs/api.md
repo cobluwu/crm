@@ -214,7 +214,92 @@ Authentication is established via an `httpOnly`, `SameSite=Lax` cookie named `cr
 
 ---
 
-## 5. Standard Error Format
+## 8. Pipelines & Stages (`/api/v1/workspaces/:workspaceId/pipelines`)
+
+| Method | Endpoint | Required Role / Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/workspaces/:workspaceId/pipelines` | Workspace Member | Lists active pipelines (default first) with active stages ordered by sparse `position`, `stagesUpdatedAt`, and active `dealCount`. |
+| `POST` | `/api/v1/workspaces/:workspaceId/pipelines` | Workspace `admin` or `owner` | Creates a pipeline (`is_default` optional; seeds 6 default stages with 1024-step sparse positions if `stages` omitted). |
+| `GET` | `/api/v1/workspaces/:workspaceId/pipelines/:id` | Workspace Member | Retrieves a single active pipeline with ordered active stages, `stagesUpdatedAt`, and `dealCount`. |
+| `PATCH` | `/api/v1/workspaces/:workspaceId/pipelines/:id` | Workspace `admin` or `owner` | Updates `name`, `description`, or `is_default: true`. Requires `expected_updated_at` (`pipeline.updatedAt`) optimistic concurrency token (`409` on mismatch). |
+| `POST` | `/api/v1/workspaces/:workspaceId/pipelines/:id/default` | Workspace `admin` or `owner` | Atomically sets the pipeline as workspace default under row locks (`200`). Supports optional `expected_updated_at`. |
+| `DELETE` | `/api/v1/workspaces/:workspaceId/pipelines/:id` | Workspace `admin` or `owner` | Archives pipeline (`deleted_at = now()`). Blocks archiving the sole active pipeline (`409 LAST_PIPELINE`). Requires reassignment when active deals exist (`409 PIPELINE_IN_USE` unless reassigned atomically with `deal_stage_history`). Promotes `new_default_pipeline_id` or oldest remaining pipeline if archiving default. Supports optional `expected_updated_at`. |
+| `POST` | `/api/v1/workspaces/:workspaceId/pipelines/:pipelineId/stages` | Workspace `admin` or `owner` | Creates a stage using sparse 1024 positioning (rebalancing transactionally when gaps are exhausted). Enforces `won = 100`, `lost = 0`, `open = 0..100`. |
+| `PATCH` | `/api/v1/workspaces/:workspaceId/pipelines/:pipelineId/stages/:stageId` | Workspace `admin` or `owner` | Updates stage attributes (`name`, `description`, `color`, `stage_type`, `probability`). Requires `expected_updated_at` (`stage.updatedAt`). Blocks `stage_type` change while active deals exist (`409`). |
+| `POST` | `/api/v1/workspaces/:workspaceId/pipelines/:pipelineId/stages/reorder` | Workspace `admin` or `owner` | Atomically reorders all active stages in the pipeline using fresh 1024-step sparse positions (`200`). Requires `expected_updated_at` (`pipeline.stagesUpdatedAt`). |
+| `DELETE` | `/api/v1/workspaces/:workspaceId/pipelines/:pipelineId/stages/:stageId` | Workspace `admin` or `owner` | Archives stage (`deleted_at = now()`). Blocks last remaining active stage (`409 LAST_STAGE`). Requires same-pipeline active `reassign_to_stage_id` when active deals exist, atomically moving deals and writing `deal_stage_history`. Supports optional `expected_updated_at`. |
+
+### Create Pipeline Request Body
+```json
+{
+  "name": "Enterprise Sales",
+  "description": "High-ACV multi-stakeholder deals",
+  "is_default": false,
+  "stages": [
+    { "name": "Discovery", "color": "blue", "stage_type": "open", "probability": 15 },
+    { "name": "Closed Won", "color": "green", "stage_type": "won" },
+    { "name": "Closed Lost", "color": "red", "stage_type": "lost" }
+  ]
+}
+```
+
+### Archive Pipeline With Deal Reassignment Request Body
+```json
+{
+  "reassign_to_pipeline_id": "target-pipeline-uuid",
+  "default_target_stage_id": "fallback-target-stage-uuid",
+  "stage_mappings": {
+    "source-stage-uuid": "specific-target-stage-uuid"
+  },
+  "new_default_pipeline_id": "replacement-default-pipeline-uuid"
+}
+```
+
+---
+
+## 9. Deals (`/api/v1/workspaces/:workspaceId/deals`)
+
+| Method | Endpoint | Required Role / Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/workspaces/:workspaceId/deals` | Workspace Member | Lists active deals with pagination (`limit`, `offset`), `search`, whitelisted `sort_by`/`sort_order`, `filters` (`FilterItem[]`, max 25 combined filters), and convenience filters (`pipeline_id`, `stage_id`, `owner_id`, `company_id`, `expected_close_from`, `expected_close_to`). Returns hydrated pipeline, stage, company, owner, and contact summaries. |
+| `POST` | `/api/v1/workspaces/:workspaceId/deals` | Workspace Member | Creates a deal (defaults to workspace's active default pipeline and first stage when omitted), enforces ISO-4217 currency precision, validates workspace associations, allocates sparse destination `position`, sets `closedAt` if created directly in `won`/`lost`, and records initial immutable `deal_stage_history` atomically. |
+| `GET` | `/api/v1/workspaces/:workspaceId/deals/:id` | Workspace Member | Retrieves a single active deal with hydrated pipeline, stage, company, owner, and contacts (`404` if soft-deleted or outside workspace). |
+| `PATCH` | `/api/v1/workspaces/:workspaceId/deals/:id` | Workspace Member | Updates deal properties and optional associations; requires `expected_version` (`409 STALE_VERSION`); skips DB write/version bump on true no-op; validates currency scale on amount/currency changes; increments `version` and records `deal_stage_history` when pipeline or stage changes. |
+| `POST` | `/api/v1/workspaces/:workspaceId/deals/:id/move` | Workspace Member | Atomically moves a deal to another stage or pipeline (`200`). Requires `expected_version` (`409 STALE_VERSION`), updates `position`, `closedAt`, `stageEnteredAt`, increments `version`, and records immutable `deal_stage_history` on stage/pipeline changes (reorders within same stage without redundant history). |
+| `DELETE` | `/api/v1/workspaces/:workspaceId/deals/:id` | Workspace Member | Soft-deletes a deal (`deleted_at = now()`), requiring `expected_version` (`409 STALE_VERSION`), while preserving `deal_stage_history`. |
+| `POST` | `/api/v1/workspaces/:workspaceId/deals/bulk-delete` | Workspace Member | Bulk soft-deletes up to 100 deals by ID within the workspace (`201`, consistent with `/people/bulk-delete` and `/companies/bulk-delete`), ignoring alien/already-deleted IDs. Returns `{ deleted: n }`. |
+| `GET` | `/api/v1/workspaces/:workspaceId/deals/:id/history` | Workspace Member | Returns immutable `deal_stage_history` timeline (`changedAt DESC`) for an active deal. |
+| `POST` | `/api/v1/workspaces/:workspaceId/deals/:id/contacts` | Workspace Member | Links an active workspace `person_id` to the deal (`201`). Enforces at most one `is_primary = true` contact per deal inside the transaction. |
+| `PATCH` | `/api/v1/workspaces/:workspaceId/deals/:id/contacts/:personId` | Workspace Member | Updates contact `role` or `is_primary` status atomically (clearing any prior primary contact when promoted). |
+| `DELETE` | `/api/v1/workspaces/:workspaceId/deals/:id/contacts/:personId` | Workspace Member | Unlinks a contact from the deal. |
+
+### Create Deal Request Body
+```json
+{
+  "name": "Acme Annual Platform",
+  "amount": "50000.25",
+  "currency": "USD",
+  "expected_close_date": "2026-12-31",
+  "company_id": "company-uuid",
+  "person_ids": ["person-uuid-1", "person-uuid-2"],
+  "primary_person_id": "person-uuid-1"
+}
+```
+
+### Move Deal Request Body
+```json
+{
+  "to_pipeline_id": "target-pipeline-uuid",
+  "to_stage_id": "target-stage-uuid",
+  "expected_version": 1,
+  "position": 0,
+  "reason": "Contract signed"
+}
+```
+
+---
+
+## 10. Standard Error Format
 
 All error responses strictly follow the standard shape:
 ```json

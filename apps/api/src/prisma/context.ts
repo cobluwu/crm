@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { isValidUuid } from '../common/utils/uuid';
 
 export interface UserContext {
   userId: string;
@@ -8,11 +9,8 @@ export interface WorkspaceContext extends UserContext {
   workspaceId: string;
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function validateUuid(val: string, name: string): void {
-  if (!val || !UUID_REGEX.test(val)) {
+  if (!isValidUuid(val)) {
     throw new Error(`Invalid UUID provided for ${name}: "${val}"`);
   }
 }

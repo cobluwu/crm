@@ -415,9 +415,19 @@ export class PeopleService {
     id: string,
   ): Promise<{ success: boolean }> {
     return withWorkspace(this.prisma, { userId, workspaceId }, async (tx) => {
-      const person = await tx.person.findFirst({
-        where: { id, workspaceId, deletedAt: null },
-      });
+      // Serialize with deal/pipeline/contact mutations to prevent TOCTOU & lock-order deadlocks
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended('pipelines:' || ${workspaceId}, 0))
+      `;
+
+      const [person] = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id
+        FROM people
+        WHERE workspace_id = ${workspaceId}::uuid
+          AND id = ${id}::uuid
+          AND deleted_at IS NULL
+        FOR UPDATE
+      `;
       if (!person) {
         throw new NotFoundException('Person not found');
       }
@@ -425,6 +435,10 @@ export class PeopleService {
       await tx.person.update({
         where: { id },
         data: { deletedAt: new Date() },
+      });
+
+      await tx.dealPerson.deleteMany({
+        where: { workspaceId, personId: id },
       });
 
       return { success: true };
@@ -441,15 +455,41 @@ export class PeopleService {
     }
 
     return withWorkspace(this.prisma, { userId, workspaceId }, async (tx) => {
+      // Serialize with deal/pipeline/contact mutations to prevent TOCTOU & lock-order deadlocks
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended('pipelines:' || ${workspaceId}, 0))
+      `;
+
+      const lockedPeople = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id
+        FROM people
+        WHERE workspace_id = ${workspaceId}::uuid
+          AND id = ANY(${ids}::uuid[])
+          AND deleted_at IS NULL
+        ORDER BY id ASC
+        FOR UPDATE
+      `;
+      if (lockedPeople.length === 0) {
+        return { deleted: 0 };
+      }
+
+      const lockedIds = lockedPeople.map((p) => p.id);
       const now = new Date();
 
       const updated = await tx.person.updateMany({
         where: {
-          id: { in: ids },
+          id: { in: lockedIds },
           workspaceId,
           deletedAt: null,
         },
         data: { deletedAt: now },
+      });
+
+      await tx.dealPerson.deleteMany({
+        where: {
+          workspaceId,
+          personId: { in: lockedIds },
+        },
       });
 
       return { deleted: updated.count };

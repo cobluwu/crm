@@ -14,6 +14,10 @@ import { CompaniesController } from './companies/companies.controller';
 import { CompaniesService } from './companies/companies.service';
 import { PeopleController } from './people/people.controller';
 import { PeopleService } from './people/people.service';
+import { PipelinesController } from './pipelines/pipelines.controller';
+import { PipelinesService } from './pipelines/pipelines.service';
+import { DealsController } from './deals/deals.controller';
+import { DealsService } from './deals/deals.service';
 import { WorkspaceMemberGuard } from './guards/workspace-member.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { AuthModule } from '../auth/auth.module';
@@ -28,6 +32,8 @@ import { AuthModule } from '../auth/auth.module';
     FieldDefinitionsController,
     CompaniesController,
     PeopleController,
+    PipelinesController,
+    DealsController,
   ],
   providers: [
     WorkspacesService,
@@ -36,6 +42,8 @@ import { AuthModule } from '../auth/auth.module';
     FieldDefinitionsService,
     CompaniesService,
     PeopleService,
+    PipelinesService,
+    DealsService,
     WorkspaceMemberGuard,
     RolesGuard,
   ],
@@ -44,6 +52,8 @@ import { AuthModule } from '../auth/auth.module';
     FieldDefinitionsService,
     CompaniesService,
     PeopleService,
+    PipelinesService,
+    DealsService,
     WorkspaceMemberGuard,
     RolesGuard,
   ],

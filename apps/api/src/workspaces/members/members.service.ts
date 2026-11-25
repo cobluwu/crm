@@ -112,6 +112,11 @@ export class MembersService {
       this.prisma,
       { userId: actingUserId, workspaceId },
       async (tx) => {
+        // Serialize with deal owner assignment/update to prevent P2003 FK violations and ON DELETE SET NULL lock inversions
+        await tx.$executeRaw`
+          SELECT pg_advisory_xact_lock(hashtextextended('pipelines:' || ${workspaceId}, 0))
+        `;
+
         const existing = await tx.workspaceMember.findUnique({
           where: {
             workspaceId_userId: {
@@ -148,6 +153,11 @@ export class MembersService {
       this.prisma,
       { userId: actingUserId, workspaceId },
       async (tx) => {
+        // Serialize with deal owner assignment/update to prevent P2003 FK violations and ON DELETE SET NULL lock inversions
+        await tx.$executeRaw`
+          SELECT pg_advisory_xact_lock(hashtextextended('pipelines:' || ${workspaceId}, 0))
+        `;
+
         // DB trigger ensures last remaining owner cannot leave
         await tx.workspaceMember.delete({
           where: {

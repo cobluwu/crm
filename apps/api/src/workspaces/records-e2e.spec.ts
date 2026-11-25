@@ -1168,7 +1168,16 @@ describe('Step 1E — People, Companies & Field Definitions E2E Suite', () => {
       expect(resId.status).toBe(200);
       expect(resId.body.total).toBe(1);
 
-      // 4. Invalid UUID in eq returns 400
+      // 4. Loosened UUID regex accepts non-v4 standard UUIDs (e.g. UUIDv7) without 400
+      const uuidV7 = '018f6e80-8b1e-7b2c-8a3d-4e5f6a7b8c9d';
+      const fUuidV7 = JSON.stringify([{ field: 'id', op: 'eq', value: uuidV7 }]);
+      const resUuidV7 = await request(app.getHttpServer())
+        .get(`/api/v1/workspaces/${ws.id}/people?filters=${encodeURIComponent(fUuidV7)}`)
+        .set('Cookie', cookie);
+      expect(resUuidV7.status).toBe(200);
+      expect(resUuidV7.body.total).toBe(0);
+
+      // 5. Invalid UUID in eq returns 400
       const fBadUuidEq = JSON.stringify([{ field: 'company_id', op: 'eq', value: 'not-a-valid-uuid' }]);
       const resBadUuidEq = await request(app.getHttpServer())
         .get(`/api/v1/workspaces/${ws.id}/people?filters=${encodeURIComponent(fBadUuidEq)}`)
@@ -1176,7 +1185,7 @@ describe('Step 1E — People, Companies & Field Definitions E2E Suite', () => {
       expect(resBadUuidEq.status).toBe(400);
       expect(resBadUuidEq.body.error.message).toMatch(/must be a valid UUID/i);
 
-      // 5. Invalid UUID in in returns 400
+      // 6. Invalid UUID in in returns 400
       const fBadUuidIn = JSON.stringify([
         { field: 'company_id', op: 'in', value: [comp1.body.id, 'bad-uuid-value'] },
       ]);
