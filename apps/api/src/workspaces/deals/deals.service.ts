@@ -1456,12 +1456,15 @@ export class DealsService {
       targetPos = (insertIdx + 1) * DEAL_POSITION_STEP;
     }
 
-    for (const upd of rebalanced) {
+    if (rebalanced.length > 0) {
+      const ids = rebalanced.map((upd) => upd.id);
+      const positions = rebalanced.map((upd) => upd.position);
       await tx.$executeRaw`
-        UPDATE deals
-        SET position = ${upd.position}, updated_at = now()
-        WHERE workspace_id = ${workspaceId}::uuid
-          AND id = ${upd.id}::uuid
+        UPDATE deals AS d
+        SET position = v.position, updated_at = now()
+        FROM unnest(${ids}::uuid[], ${positions}::int[]) AS v(id, position)
+        WHERE d.workspace_id = ${workspaceId}::uuid
+          AND d.id = v.id
       `;
     }
 

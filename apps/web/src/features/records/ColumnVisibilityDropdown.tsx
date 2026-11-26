@@ -18,7 +18,7 @@ export interface ColumnItem {
 
 interface ColumnVisibilityDropdownProps {
   workspaceId: string;
-  objectType: 'people' | 'companies';
+  objectType: 'people' | 'companies' | 'deals';
   columns: ColumnItem[];
   visibility: Record<string, boolean>;
   onChange: (visibility: Record<string, boolean>) => void;

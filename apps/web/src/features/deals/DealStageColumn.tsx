@@ -16,6 +16,7 @@ interface DealStageColumnProps {
   stage: PipelineStageResponse;
   allStages: PipelineStageResponse[];
   search: string;
+  filters?: Array<{ field: string; op: string; value?: unknown }>;
   isDealMoving: (dealId: string) => boolean;
   onMoveToStage: (deal: DealResponse, targetStage: PipelineStageResponse) => void;
   onAddDealInStage: (stageId: string) => void;
@@ -28,6 +29,7 @@ export function DealStageColumn({
   stage,
   allStages,
   search,
+  filters = [],
   isDealMoving,
   onMoveToStage,
   onAddDealInStage,
@@ -52,6 +54,7 @@ export function DealStageColumn({
     pipelineId,
     stageId: stage.id,
     search,
+    filters,
   });
 
   const colorMeta = getStageColorMeta(stage.color);

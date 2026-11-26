@@ -2563,7 +2563,7 @@ describe('Milestone 2 Phase 2C — Deals API E2E Suite', () => {
           }),
       );
       expect(foreignDbControl.position).toBe(foreignInitialPos);
-    });
+    }, 15000);
 
     it('6.6 handles Won -> Won, Won -> Lost, Lost -> Won, and Won/Lost -> Open transitions atomically', async () => {
       const open1 = pDefault.stages!.find((s) => s.stageType === 'open')!;

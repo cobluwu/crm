@@ -24,6 +24,10 @@ import { TasksController } from './tasks/tasks.controller';
 import { TasksService } from './tasks/tasks.service';
 import { ActivityController } from './activity/activity.controller';
 import { ActivityService } from './activity/activity.service';
+import { SavedViewsController } from './saved-views/saved-views.controller';
+import { SavedViewsService } from './saved-views/saved-views.service';
+import { DashboardController } from './dashboard/dashboard.controller';
+import { DashboardService } from './dashboard/dashboard.service';
 import { WorkspaceMemberGuard } from './guards/workspace-member.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { AuthModule } from '../auth/auth.module';
@@ -43,6 +47,8 @@ import { AuthModule } from '../auth/auth.module';
     NotesController,
     TasksController,
     ActivityController,
+    SavedViewsController,
+    DashboardController,
   ],
   providers: [
     WorkspacesService,
@@ -56,6 +62,8 @@ import { AuthModule } from '../auth/auth.module';
     NotesService,
     TasksService,
     ActivityService,
+    SavedViewsService,
+    DashboardService,
     WorkspaceMemberGuard,
     RolesGuard,
   ],
@@ -69,6 +77,8 @@ import { AuthModule } from '../auth/auth.module';
     NotesService,
     TasksService,
     ActivityService,
+    SavedViewsService,
+    DashboardService,
     WorkspaceMemberGuard,
     RolesGuard,
   ],

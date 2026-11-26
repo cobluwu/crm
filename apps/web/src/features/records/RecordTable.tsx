@@ -71,6 +71,7 @@ export function RecordTable<TData extends { id: string }>({
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => 32, // 32px row height
     overscan: 10,
+    initialRect: { width: 1000, height: 600 },
   });
 
   // Infinite scroll trigger
@@ -303,7 +304,14 @@ export function RecordTable<TData extends { id: string }>({
                 </td>
               </tr>
             ) : (
-              rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              (rowVirtualizer.getVirtualItems().length > 0
+                ? rowVirtualizer.getVirtualItems()
+                : rows.slice(0, 50).map((_, index) => ({
+                    index,
+                    size: 32,
+                    start: index * 32,
+                  }))
+              ).map((virtualRow) => {
                 const isLoaderRow = virtualRow.index > rows.length - 1;
                 const row = rows[virtualRow.index];
 

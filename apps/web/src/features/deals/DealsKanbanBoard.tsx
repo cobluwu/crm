@@ -87,6 +87,7 @@ interface DealsKanbanBoardProps {
   pipelineId: string;
   stages: PipelineStageResponse[];
   search: string;
+  filters?: Array<{ field: string; op: string; value?: unknown }>;
   isDealMoving: (dealId: string) => boolean;
   onMoveDeal: (deal: DealResponse, targetStage: PipelineStageResponse) => void;
   onAddDealInStage: (stageId: string) => void;
@@ -98,6 +99,7 @@ export function DealsKanbanBoard({
   pipelineId,
   stages,
   search,
+  filters = [],
   isDealMoving,
   onMoveDeal,
   onAddDealInStage,
@@ -160,6 +162,7 @@ export function DealsKanbanBoard({
             stage={stage}
             allStages={stages}
             search={search}
+            filters={filters}
             isDealMoving={isDealMoving}
             onMoveToStage={onMoveDeal}
             onAddDealInStage={onAddDealInStage}

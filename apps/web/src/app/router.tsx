@@ -21,6 +21,7 @@ import { FieldsSettingsPage } from '../features/settings/FieldsSettingsPage';
 import { PipelineSettingsPage } from '../features/pipelines/PipelineSettingsPage';
 import { DealsPage } from '../features/deals/DealsPage';
 import { DealDetailPage } from '../features/deals/DealDetailPage';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
 
 import { HealthPage } from '../features/health/HealthPage';
 
@@ -127,6 +128,10 @@ export const router = createBrowserRouter([
       {
         index: true,
         element: <Navigate to="people" replace />,
+      },
+      {
+        path: 'dashboard',
+        element: <DashboardPage />,
       },
       {
         path: 'people',

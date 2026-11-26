@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
+  LayoutDashboard,
   Users,
   Building2,
   Briefcase,
@@ -52,6 +53,11 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const [createWsOpen, setCreateWsOpen] = useState(false);
 
   const navItems = [
+    {
+      label: 'Dashboard',
+      to: `/w/${workspace.slug}/dashboard`,
+      icon: LayoutDashboard,
+    },
     {
       label: 'People',
       to: `/w/${workspace.slug}/people`,

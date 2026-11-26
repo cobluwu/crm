@@ -1,24 +1,46 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Briefcase,
   GitBranch,
+  LayoutGrid,
   Plus,
   RefreshCw,
   Search,
+  Table as TableIcon,
 } from 'lucide-react';
-import { DealResponse, PipelineStageResponse } from '@crm/shared';
+import { DealResponse, DealSortField, PipelineStageResponse } from '@crm/shared';
 import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
 import { Skeleton } from '../../components/ui/skeleton';
 import { cn } from '../../lib/utils';
 import { useActiveWorkspace } from '../workspaces/workspace-context';
-import { parsePipelineError, usePipelines } from '../pipelines/use-pipelines';
+import { usePipelines } from '../pipelines/use-pipelines';
+import { parsePipelineError } from '../pipelines/use-pipelines';
+import { FilterBar } from '../records/FilterBar';
+import { ActiveFilter, FilterOption } from '../records/filter-helpers';
+import { ColumnVisibilityDropdown } from '../records/ColumnVisibilityDropdown';
+import { SavedViewsBar } from '../saved-views/SavedViewsBar';
+import { useSavedViewController } from '../saved-views/use-saved-view-controller';
 import { dealsWorkspaceQueryPrefix, useMoveDeal } from './use-deals';
 import { DealsKanbanBoard } from './DealsKanbanBoard';
+import { DEAL_TABLE_COLUMNS, DealsTableView } from './DealsTableView';
 import { CreateDealDialog } from './CreateDealDialog';
+
+const DEAL_FILTER_OPTIONS: FilterOption[] = [
+  { field: 'name', label: 'Deal Name', type: 'text' },
+  { field: 'amount', label: 'Amount', type: 'number' },
+  { field: 'currency', label: 'Currency', type: 'text' },
+  { field: 'expected_close_date', label: 'Expected Close', type: 'date' },
+  { field: 'closed_at', label: 'Closed At', type: 'date' },
+  { field: 'stage_entered_at', label: 'Stage Entered', type: 'date' },
+  { field: 'stage_id', label: 'Stage ID', type: 'uuid' },
+  { field: 'owner_id', label: 'Owner ID', type: 'uuid' },
+  { field: 'company_id', label: 'Company ID', type: 'uuid' },
+  { field: 'created_at', label: 'Created At', type: 'date' },
+];
 
 export function DealsPage() {
   const { workspace, isAdmin } = useActiveWorkspace();
@@ -35,8 +57,13 @@ export function DealsPage() {
   const [selectedPipelineId, setSelectedPipelineId] = useState<string | null>(
     null,
   );
+  const [viewMode, setViewMode] = useState<'board' | 'table'>('board');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [filters, setFilters] = useState<ActiveFilter[]>([]);
+  const [sortBy, setSortBy] = useState<DealSortField>('created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createStageId, setCreateStageId] = useState<string | null>(null);
@@ -44,8 +71,13 @@ export function DealsPage() {
   // Clear local UI state on workspace switch so stale selections/dialogs never leak across
   useEffect(() => {
     setSelectedPipelineId(null);
+    setViewMode('board');
     setSearchInput('');
     setDebouncedSearch('');
+    setFilters([]);
+    setSortBy('created_at');
+    setSortOrder('desc');
+    setColumnVisibility({});
     setCreateDialogOpen(false);
     setCreateStageId(null);
   }, [workspace.id]);
@@ -74,6 +106,50 @@ export function DealsPage() {
   const activePipeline =
     pipelines.find((p) => p.id === selectedPipelineId) ?? pipelines[0] ?? null;
   const activeStages = activePipeline?.stages ?? [];
+
+  const serializedBoardFilters = useMemo(
+    () =>
+      filters.map((f) => ({
+        field: f.field,
+        op: f.op,
+        ...(f.op !== 'is_empty' && f.op !== 'is_not_empty' ? { value: f.value } : {}),
+      })),
+    [filters],
+  );
+
+  const savedViewCtrl = useSavedViewController({
+    objectType: 'deal',
+    currentState: {
+      viewMode,
+      pipelineId: activePipeline?.id ?? null,
+      search: searchInput,
+      sortBy,
+      sortOrder,
+      filters,
+      columnVisibility,
+    },
+    onApplyState: (state) => {
+      if (state.viewMode) setViewMode(state.viewMode);
+      if (state.pipelineId && pipelines.some((p) => p.id === state.pipelineId)) {
+        setSelectedPipelineId(state.pipelineId);
+      }
+      setSearchInput(state.search);
+      setDebouncedSearch(state.search.trim());
+      setSortBy(state.sortBy as DealSortField);
+      setSortOrder(state.sortOrder);
+      setFilters(state.filters);
+      setColumnVisibility(state.columnVisibility);
+    },
+    onResetDefault: () => {
+      setViewMode('board');
+      setSearchInput('');
+      setDebouncedSearch('');
+      setFilters([]);
+      setSortBy('created_at');
+      setSortOrder('desc');
+      setColumnVisibility({});
+    },
+  });
 
   const { moveDeal, isDealMoving } = useMoveDeal(workspace.id);
 
@@ -121,6 +197,41 @@ export function DealsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Deals view mode"
+            className="inline-flex rounded border border-stroke bg-surface-subtle p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('board')}
+              aria-pressed={viewMode === 'board'}
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors',
+                viewMode === 'board'
+                  ? 'bg-surface text-content shadow-sm'
+                  : 'text-content-muted hover:text-content',
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Board</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors',
+                viewMode === 'table'
+                  ? 'bg-surface text-content shadow-sm'
+                  : 'text-content-muted hover:text-content',
+              )}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
+
           {pipelines.length > 0 && (
             <select
               id="deals-pipeline-select"
@@ -153,6 +264,22 @@ export function DealsPage() {
             />
           </div>
 
+          <FilterBar
+            options={DEAL_FILTER_OPTIONS}
+            filters={filters}
+            onChange={setFilters}
+          />
+
+          {viewMode === 'table' && (
+            <ColumnVisibilityDropdown
+              workspaceId={workspace.id}
+              objectType="deals"
+              columns={DEAL_TABLE_COLUMNS}
+              visibility={columnVisibility}
+              onChange={setColumnVisibility}
+            />
+          )}
+
           <Button
             type="button"
             size="sm"
@@ -180,8 +307,45 @@ export function DealsPage() {
         </div>
       </div>
 
-      {/* Board Body */}
-      {pipelinesLoading ? (
+      <SavedViewsBar
+        objectType="deal"
+        views={savedViewCtrl.views}
+        activeViewId={savedViewCtrl.activeViewId}
+        isDirty={savedViewCtrl.isDirty}
+        isLoading={savedViewCtrl.isLoading}
+        isError={savedViewCtrl.isError}
+        staleBanner={savedViewCtrl.staleBanner}
+        warnings={savedViewCtrl.warnings}
+        currentUserId={savedViewCtrl.currentUserId}
+        canManageWorkspaceViews={savedViewCtrl.canManageWorkspaceViews}
+        isSaving={savedViewCtrl.isSaving}
+        isDeleting={savedViewCtrl.isDeleting}
+        onSelectView={savedViewCtrl.handleSelectView}
+        onRetryLoad={savedViewCtrl.handleRetryLoad}
+        onRefreshViews={savedViewCtrl.handleRefreshViews}
+        onCreateView={savedViewCtrl.handleCreateView}
+        onUpdateActiveView={savedViewCtrl.handleUpdateActiveView}
+        onDeleteActiveView={savedViewCtrl.handleDeleteActiveView}
+      />
+
+      {/* Board / Table Body */}
+      {viewMode === 'table' ? (
+        <DealsTableView
+          workspaceId={workspace.id}
+          workspaceSlug={workspace.slug}
+          pipelineId={activePipeline?.id ?? null}
+          search={debouncedSearch}
+          filters={filters}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          columnVisibility={columnVisibility}
+          onSortChange={(nextSortBy, nextSortOrder) => {
+            setSortBy(nextSortBy);
+            setSortOrder(nextSortOrder);
+          }}
+          onCreateDeal={() => handleOpenCreateForStage(activeStages[0]?.id ?? null)}
+        />
+      ) : pipelinesLoading ? (
         <div
           className="flex gap-4 overflow-x-auto pb-3"
           aria-label="Loading deals board"
@@ -253,6 +417,7 @@ export function DealsPage() {
           pipelineId={activePipeline!.id}
           stages={activeStages}
           search={debouncedSearch}
+          filters={serializedBoardFilters}
           isDealMoving={isDealMoving}
           onMoveDeal={handleMoveDeal}
           onAddDealInStage={(stageId) => handleOpenCreateForStage(stageId)}

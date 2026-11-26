@@ -208,6 +208,31 @@ export const apiEndpoints = {
     list: (workspaceId: string, query: string) =>
       `/workspaces/${workspaceId}/activity?${query}`,
   },
+  savedViews: {
+    list: (workspaceId: string, objectType: 'person' | 'company' | 'deal') =>
+      `/workspaces/${workspaceId}/saved-views?object_type=${objectType}`,
+    get: (workspaceId: string, viewId: string) =>
+      `/workspaces/${workspaceId}/saved-views/${viewId}`,
+    create: (workspaceId: string) =>
+      `/workspaces/${workspaceId}/saved-views`,
+    update: (workspaceId: string, viewId: string) =>
+      `/workspaces/${workspaceId}/saved-views/${viewId}`,
+    delete: (workspaceId: string, viewId: string) =>
+      `/workspaces/${workspaceId}/saved-views/${viewId}`,
+  },
+  dashboard: {
+    summary: (
+      workspaceId: string,
+      params?: { pipelineId?: string | null; closeFrom?: string; closeTo?: string },
+    ) => {
+      const search = new URLSearchParams();
+      if (params?.pipelineId) search.set('pipeline_id', params.pipelineId);
+      if (params?.closeFrom) search.set('close_from', params.closeFrom);
+      if (params?.closeTo) search.set('close_to', params.closeTo);
+      const qs = search.toString();
+      return `/workspaces/${workspaceId}/dashboard/summary${qs ? `?${qs}` : ''}`;
+    },
+  },
   health: () => '/health',
 } as const;
 

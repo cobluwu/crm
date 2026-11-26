@@ -12,11 +12,33 @@ import { InlineCell } from '../records/InlineCell';
 import { FilterOption, ActiveFilter } from '../records/filter-helpers';
 import { useRecordMutations } from '../records/use-record-mutations';
 import { CreatePersonDialog } from './CreatePersonDialog';
+import { SavedViewsBar } from '../saved-views/SavedViewsBar';
+import { useSavedViewController } from '../saved-views/use-saved-view-controller';
 import { api, apiEndpoints } from '../../lib/api-client';
 import { PersonResponse, PaginatedResponse } from '@crm/shared';
 import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
 import { Skeleton } from '../../components/ui/skeleton';
+
+const PERSON_COL_TO_SORT: Record<string, string> = {
+  firstName: 'first_name',
+  lastName: 'last_name',
+  email: 'email',
+  phone: 'phone',
+  jobTitle: 'job_title',
+  city: 'city',
+  createdAt: 'created_at',
+};
+
+const PERSON_SORT_TO_COL: Record<string, string> = {
+  first_name: 'firstName',
+  last_name: 'lastName',
+  email: 'email',
+  phone: 'phone',
+  job_title: 'jobTitle',
+  city: 'city',
+  created_at: 'createdAt',
+};
 
 export function PeoplePage() {
   const { workspace } = useActiveWorkspace();
@@ -359,6 +381,34 @@ export function PeoplePage() {
     return cols.filter((c) => columnVisibility[c.id as string] !== false);
   }, [workspace.slug, activeCustomDefs, columnVisibility, patchField]);
 
+  const savedViewCtrl = useSavedViewController({
+    objectType: 'person',
+    activeCustomDefs,
+    currentState: {
+      search: searchInput,
+      sortBy,
+      sortOrder,
+      filters,
+      columnVisibility,
+    },
+    onApplyState: (state) => {
+      setSearchInput(state.search);
+      setDebouncedSearch(state.search.trim());
+      setSortBy(state.sortBy);
+      setSortOrder(state.sortOrder);
+      setFilters(state.filters);
+      setColumnVisibility(state.columnVisibility);
+    },
+    onResetDefault: () => {
+      setSearchInput('');
+      setDebouncedSearch('');
+      setSortBy('created_at');
+      setSortOrder('desc');
+      setFilters([]);
+      setColumnVisibility({});
+    },
+  });
+
   return (
     <div className="flex flex-col h-[calc(100vh-3.5rem)] space-y-3 pb-2">
       {/* Action Header */}
@@ -407,6 +457,27 @@ export function PeoplePage() {
         </div>
       </div>
 
+      <SavedViewsBar
+        objectType="person"
+        views={savedViewCtrl.views}
+        activeViewId={savedViewCtrl.activeViewId}
+        isDirty={savedViewCtrl.isDirty}
+        isLoading={savedViewCtrl.isLoading}
+        isError={savedViewCtrl.isError}
+        staleBanner={savedViewCtrl.staleBanner}
+        warnings={savedViewCtrl.warnings}
+        currentUserId={savedViewCtrl.currentUserId}
+        canManageWorkspaceViews={savedViewCtrl.canManageWorkspaceViews}
+        isSaving={savedViewCtrl.isSaving}
+        isDeleting={savedViewCtrl.isDeleting}
+        onSelectView={savedViewCtrl.handleSelectView}
+        onRetryLoad={savedViewCtrl.handleRetryLoad}
+        onRefreshViews={savedViewCtrl.handleRefreshViews}
+        onCreateView={savedViewCtrl.handleCreateView}
+        onUpdateActiveView={savedViewCtrl.handleUpdateActiveView}
+        onDeleteActiveView={savedViewCtrl.handleDeleteActiveView}
+      />
+
       {/* Main Table Area */}
       <div className="flex-1 min-h-0">
         {isLoading || fieldsLoading ? (
@@ -429,10 +500,13 @@ export function PeoplePage() {
             isFetchingNextPage={isFetchingNextPage}
             hasNextPage={hasNextPage}
             onFetchNextPage={fetchNextPage}
-            sortBy={sortBy}
+            sortBy={PERSON_SORT_TO_COL[sortBy] ?? `cf_${sortBy}`}
             sortOrder={sortOrder}
             onSortChange={(field, order) => {
-              setSortBy(field.startsWith('cf_') ? field.substring(3) : field);
+              const backendField = field.startsWith('cf_')
+                ? field.substring(3)
+                : (PERSON_COL_TO_SORT[field] ?? field);
+              setSortBy(backendField);
               setSortOrder(order);
             }}
             onBulkDelete={bulkDelete}

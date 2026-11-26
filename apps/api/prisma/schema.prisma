@@ -78,6 +78,21 @@ enum ActivityEventType {
   @@map("activity_event_type")
 }
 
+enum SavedViewObjectType {
+  person
+  company
+  deal
+
+  @@map("saved_view_object_type")
+}
+
+enum SavedViewVisibility {
+  personal
+  workspace
+
+  @@map("saved_view_visibility")
+}
+
 model User {
   id                 String             @id @default(uuid()) @db.Uuid
   name               String
@@ -143,6 +158,7 @@ model Workspace {
   notes            Note[]
   tasks            Task[]
   activityEvents   ActivityEvent[]
+  savedViews       SavedView[]
 
   @@map("workspaces")
 }
@@ -156,6 +172,7 @@ model WorkspaceMember {
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   ownedDeals    Deal[]        @relation("DealOwner")
   assignedTasks Task[]        @relation("TaskAssignee")
+  savedViews    SavedView[]   @relation("SavedViewOwner")
 
   @@id([workspaceId, userId])
   @@index([userId])
@@ -492,4 +509,25 @@ model ActivityEvent {
   @@index([workspaceId, noteId, occurredAt(sort: Desc), id(sort: Desc)])
   @@index([workspaceId, taskId, occurredAt(sort: Desc), id(sort: Desc)])
   @@map("activity_events")
+}
+
+model SavedView {
+  id                 String              @id @default(uuid()) @db.Uuid
+  workspaceId        String              @map("workspace_id") @db.Uuid
+  objectType         SavedViewObjectType @map("object_type")
+  name               String
+  visibility         SavedViewVisibility @default(personal)
+  config             Json
+  ownerUserId        String?             @map("owner_user_id") @db.Uuid
+  creatorDisplayName String?             @map("creator_display_name")
+  version            Int                 @default(1)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     WorkspaceMember? @relation("SavedViewOwner", fields: [workspaceId, ownerUserId], references: [workspaceId, userId], onDelete: SetNull)
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, objectType, visibility, ownerUserId])
+  @@map("saved_views")
 }

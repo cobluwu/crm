@@ -99,6 +99,7 @@ export function stageDealsQueryKey(
   pipelineId: string,
   stageId: string,
   search = '',
+  filters: Array<{ field: string; op: string; value?: unknown }> = [],
 ) {
   return [
     'workspace',
@@ -107,7 +108,7 @@ export function stageDealsQueryKey(
     'stage',
     pipelineId,
     stageId,
-    { search },
+    filters.length > 0 ? { search, filters } : { search },
   ] as const;
 }
 
@@ -312,12 +313,14 @@ export function useStageDealsColumn({
   pipelineId,
   stageId,
   search = '',
+  filters = [],
   enabled = true,
 }: {
   workspaceId: string;
   pipelineId: string;
   stageId: string;
   search?: string;
+  filters?: Array<{ field: string; op: string; value?: unknown }>;
   enabled?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -335,6 +338,7 @@ export function useStageDealsColumn({
       pipelineId,
       stageId,
       normalizedSearch,
+      filters,
     ),
     initialPageParam: 0,
     enabled: Boolean(workspaceId && pipelineId && stageId && enabled),
@@ -348,6 +352,9 @@ export function useStageDealsColumn({
       params.set('sort_order', 'asc');
       if (normalizedSearch) {
         params.set('search', normalizedSearch);
+      }
+      if (filters.length > 0) {
+        params.set('filters', JSON.stringify(filters));
       }
 
       const response = await api.get<PaginatedResponse<DealResponse>>(

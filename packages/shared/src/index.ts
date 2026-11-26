@@ -15,3 +15,5 @@ export * from './schemas/deals';
 export * from './schemas/notes';
 export * from './schemas/tasks';
 export * from './schemas/activity';
+export * from './schemas/saved-views';
+export * from './schemas/dashboard';
