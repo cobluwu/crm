@@ -18,6 +18,12 @@ import { PipelinesController } from './pipelines/pipelines.controller';
 import { PipelinesService } from './pipelines/pipelines.service';
 import { DealsController } from './deals/deals.controller';
 import { DealsService } from './deals/deals.service';
+import { NotesController } from './notes/notes.controller';
+import { NotesService } from './notes/notes.service';
+import { TasksController } from './tasks/tasks.controller';
+import { TasksService } from './tasks/tasks.service';
+import { ActivityController } from './activity/activity.controller';
+import { ActivityService } from './activity/activity.service';
 import { WorkspaceMemberGuard } from './guards/workspace-member.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { AuthModule } from '../auth/auth.module';
@@ -34,6 +40,9 @@ import { AuthModule } from '../auth/auth.module';
     PeopleController,
     PipelinesController,
     DealsController,
+    NotesController,
+    TasksController,
+    ActivityController,
   ],
   providers: [
     WorkspacesService,
@@ -44,6 +53,9 @@ import { AuthModule } from '../auth/auth.module';
     PeopleService,
     PipelinesService,
     DealsService,
+    NotesService,
+    TasksService,
+    ActivityService,
     WorkspaceMemberGuard,
     RolesGuard,
   ],
@@ -54,6 +66,9 @@ import { AuthModule } from '../auth/auth.module';
     PeopleService,
     PipelinesService,
     DealsService,
+    NotesService,
+    TasksService,
+    ActivityService,
     WorkspaceMemberGuard,
     RolesGuard,
   ],

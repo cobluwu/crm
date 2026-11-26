@@ -632,6 +632,71 @@ export class DealsService {
         });
       }
 
+      const trackedChanges: Record<string, { from: string | null; to: string | null }> = {};
+      if (input.name !== undefined && input.name !== existing.name) {
+        trackedChanges.name = { from: existing.name, to: input.name };
+      }
+      if (amountChanged) {
+        trackedChanges.amount = {
+          from: existing.amount ? existing.amount.toString() : null,
+          to: amountUpdate ? amountUpdate.toString() : null,
+        };
+      }
+      if (input.currency !== undefined && input.currency !== existing.currency) {
+        trackedChanges.currency = { from: existing.currency, to: input.currency };
+      }
+      if (expectedCloseChanged) {
+        trackedChanges.expected_close_date = {
+          from: formatExpectedCloseDate(existing.expected_close_date),
+          to: formatExpectedCloseDate(normalizedExpectedCloseDate ?? null),
+        };
+      }
+      if (
+        input.owner_id !== undefined &&
+        (input.owner_id ?? null) !== existing.owner_id
+      ) {
+        trackedChanges.owner_id = {
+          from: existing.owner_id,
+          to: input.owner_id ?? null,
+        };
+      }
+      if (
+        input.company_id !== undefined &&
+        (input.company_id ?? null) !== existing.company_id
+      ) {
+        trackedChanges.company_id = {
+          from: existing.company_id,
+          to: input.company_id ?? null,
+        };
+      }
+      if (
+        normalizedLossReason !== undefined &&
+        normalizedLossReason !== existing.loss_reason
+      ) {
+        trackedChanges.loss_reason = {
+          from: existing.loss_reason,
+          to: normalizedLossReason,
+        };
+      }
+
+      if (Object.keys(trackedChanges).length > 0) {
+        const actor = await tx.user.findUnique({
+          where: { id: userId },
+          select: { name: true },
+        });
+        await tx.activityEvent.create({
+          data: {
+            workspaceId,
+            eventType: 'deal_updated',
+            actorUserId: userId,
+            actorDisplayName: actor?.name ?? null,
+            dealId: existing.id,
+            occurredAt: now,
+            metadata: { changes: trackedChanges } as Prisma.InputJsonValue,
+          },
+        });
+      }
+
       return this.hydrateDealByIdOrThrow(tx, workspaceId, existing.id);
     });
   }
