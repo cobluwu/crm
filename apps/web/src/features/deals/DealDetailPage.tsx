@@ -23,6 +23,8 @@ import { DealPropertiesCard } from './DealPropertiesCard';
 import { DealStageHistoryPanel } from './DealStageHistoryPanel';
 import { DealStageProgressBar } from './DealStageProgressBar';
 import { LossReasonDialog } from './LossReasonDialog';
+import { RecordNotesPanel } from '../activity/RecordNotesPanel';
+import { RecordTasksPanel } from '../activity/RecordTasksPanel';
 import { parseDealErrorMessage } from './use-deals';
 import {
   useDealDetail,
@@ -465,6 +467,18 @@ export function DealDetailPage() {
             onAddContact={addContact}
             onUpdateContact={updateContact}
             onRemoveContact={removeContact}
+          />
+
+          <RecordTasksPanel
+            workspaceId={workspace.id}
+            entityType="deal"
+            entityId={deal.id}
+          />
+
+          <RecordNotesPanel
+            workspaceId={workspace.id}
+            entityType="deal"
+            entityId={deal.id}
           />
         </div>
 

@@ -17,6 +17,8 @@ import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useToast } from '../../components/ui/toast';
 import { api, apiEndpoints, ApiClientError } from '../../lib/api-client';
+import { RecordNotesPanel } from '../activity/RecordNotesPanel';
+import { RecordTasksPanel } from '../activity/RecordTasksPanel';
 import { PersonResponse } from '@crm/shared';
 
 export function PersonDetailPage() {
@@ -371,6 +373,18 @@ export function PersonDetailPage() {
               </div>
             </div>
           )}
+
+          <RecordTasksPanel
+            workspaceId={workspace.id}
+            entityType="person"
+            entityId={person.id}
+          />
+
+          <RecordNotesPanel
+            workspaceId={workspace.id}
+            entityType="person"
+            entityId={person.id}
+          />
         </div>
 
         {/* Right Side Panel: Notes & Activity Timeline Placeholders */}

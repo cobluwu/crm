@@ -19,6 +19,8 @@ import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useToast } from '../../components/ui/toast';
 import { api, apiEndpoints, ApiClientError } from '../../lib/api-client';
+import { RecordNotesPanel } from '../activity/RecordNotesPanel';
+import { RecordTasksPanel } from '../activity/RecordTasksPanel';
 import { CompanyResponse, PersonResponse, PaginatedResponse } from '@crm/shared';
 
 export function CompanyDetailPage() {
@@ -428,6 +430,18 @@ export function CompanyDetailPage() {
               </div>
             )}
           </div>
+
+          <RecordTasksPanel
+            workspaceId={workspace.id}
+            entityType="company"
+            entityId={company.id}
+          />
+
+          <RecordNotesPanel
+            workspaceId={workspace.id}
+            entityType="company"
+            entityId={company.id}
+          />
         </div>
 
         {/* Right Side Panel: Notes & Activity Timeline Placeholders */}

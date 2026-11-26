@@ -182,6 +182,28 @@ export const apiEndpoints = {
     removeContact: (workspaceId: string, id: string, personId: string) =>
       `/workspaces/${workspaceId}/deals/${id}/contacts/${personId}`,
   },
+  notes: {
+    list: (workspaceId: string, query: string) =>
+      `/workspaces/${workspaceId}/notes?${query}`,
+    create: (workspaceId: string) => `/workspaces/${workspaceId}/notes`,
+    update: (workspaceId: string, noteId: string) =>
+      `/workspaces/${workspaceId}/notes/${noteId}`,
+    delete: (workspaceId: string, noteId: string) =>
+      `/workspaces/${workspaceId}/notes/${noteId}`,
+  },
+  tasks: {
+    list: (workspaceId: string, query?: string) =>
+      `/workspaces/${workspaceId}/tasks${query ? `?${query}` : ''}`,
+    create: (workspaceId: string) => `/workspaces/${workspaceId}/tasks`,
+    update: (workspaceId: string, taskId: string) =>
+      `/workspaces/${workspaceId}/tasks/${taskId}`,
+    complete: (workspaceId: string, taskId: string) =>
+      `/workspaces/${workspaceId}/tasks/${taskId}/complete`,
+    reopen: (workspaceId: string, taskId: string) =>
+      `/workspaces/${workspaceId}/tasks/${taskId}/reopen`,
+    delete: (workspaceId: string, taskId: string) =>
+      `/workspaces/${workspaceId}/tasks/${taskId}`,
+  },
   health: () => '/health',
 } as const;
 
