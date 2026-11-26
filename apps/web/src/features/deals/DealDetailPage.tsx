@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -20,16 +21,15 @@ import { usePipelines } from '../pipelines/use-pipelines';
 import { getStageColorMeta } from '../pipelines/stage-colors';
 import { DealContactsCard } from './DealContactsCard';
 import { DealPropertiesCard } from './DealPropertiesCard';
-import { DealStageHistoryPanel } from './DealStageHistoryPanel';
 import { DealStageProgressBar } from './DealStageProgressBar';
 import { LossReasonDialog } from './LossReasonDialog';
+import { RecordActivityTimeline } from '../activity/RecordActivityTimeline';
 import { RecordNotesPanel } from '../activity/RecordNotesPanel';
 import { RecordTasksPanel } from '../activity/RecordTasksPanel';
 import { parseDealErrorMessage } from './use-deals';
 import {
   useDealDetail,
   useDealDetailMutations,
-  useDealHistory,
   useWorkspaceMembersLookup,
 } from './use-deal-detail';
 
@@ -71,15 +71,8 @@ export function DealDetailPage() {
   const { data: pipelines = [], refetch: refetchPipelines } = usePipelines(
     workspace.id,
   );
-  const { members, membersByUserId } = useWorkspaceMembersLookup(workspace.id);
-
-  const {
-    data: history = [],
-    isLoading: historyLoading,
-    isError: historyError,
-    error: historyQueryError,
-    refetch: refetchHistory,
-  } = useDealHistory(workspace.id, dealId, Boolean(deal));
+  const queryClient = useQueryClient();
+  const { members } = useWorkspaceMembersLookup(workspace.id);
 
   const {
     updateDeal,
@@ -118,7 +111,13 @@ export function DealDetailPage() {
     if (isManualRefreshing) return;
     setIsManualRefreshing(true);
     try {
-      await Promise.all([refetchDeal(), refetchHistory(), refetchPipelines()]);
+      await Promise.all([
+        refetchDeal(),
+        refetchPipelines(),
+        queryClient.invalidateQueries({
+          queryKey: ['workspace', workspace.id, 'activity', 'deal', dealId],
+        }),
+      ]);
       setStaleBanner(null);
     } finally {
       setIsManualRefreshing(false);
@@ -483,13 +482,10 @@ export function DealDetailPage() {
         </div>
 
         <div className="md:col-span-1">
-          <DealStageHistoryPanel
-            history={history}
-            membersByUserId={membersByUserId}
-            isLoading={historyLoading}
-            isError={historyError}
-            error={historyQueryError}
-            onRetry={() => void refetchHistory()}
+          <RecordActivityTimeline
+            workspaceId={workspace.id}
+            entityType="deal"
+            entityId={deal.id}
           />
         </div>
       </div>

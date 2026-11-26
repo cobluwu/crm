@@ -367,6 +367,42 @@ describe('DealDetailPage (Phase 2F)', () => {
       if (method === 'GET' && u.includes('/members')) {
         return createJsonResponse(makeMembers());
       }
+      if (method === 'GET' && u.includes('/activity?')) {
+        return createJsonResponse({
+          data: [
+            {
+              id: '77777777-7777-4777-8777-000000000002',
+              source: 'stage_history',
+              eventType: 'deal_moved',
+              actorUserId: USER_ALICE,
+              actorDisplayName: 'Alice Owner',
+              occurredAt: T2,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { previousStageName: 'Lead', newStageName: 'Qualified' },
+            },
+            {
+              id: '77777777-7777-4777-8777-000000000001',
+              source: 'stage_history',
+              eventType: 'deal_created',
+              actorUserId: USER_FORMER,
+              actorDisplayName: 'Former workspace member',
+              occurredAt: T1,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { newStageName: 'Lead' },
+            },
+          ],
+          nextCursor: null,
+          hasMore: false,
+        });
+      }
       if (method === 'PATCH' && u.endsWith(`/deals/${DEAL_ID}`)) {
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
         patchPayloads.push(body);
@@ -493,6 +529,42 @@ describe('DealDetailPage (Phase 2F)', () => {
       if (method === 'GET' && u.includes('/members')) {
         return createJsonResponse(makeMembers());
       }
+      if (method === 'GET' && u.includes('/activity?')) {
+        return createJsonResponse({
+          data: [
+            {
+              id: '77777777-7777-4777-8777-000000000002',
+              source: 'stage_history',
+              eventType: 'deal_moved',
+              actorUserId: USER_ALICE,
+              actorDisplayName: 'Alice Owner',
+              occurredAt: T2,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { previousStageName: 'Lead', newStageName: 'Qualified' },
+            },
+            {
+              id: '77777777-7777-4777-8777-000000000001',
+              source: 'stage_history',
+              eventType: 'deal_created',
+              actorUserId: USER_FORMER,
+              actorDisplayName: 'Former workspace member',
+              occurredAt: T1,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { newStageName: 'Lead' },
+            },
+          ],
+          nextCursor: null,
+          hasMore: false,
+        });
+      }
       if (method === 'PATCH' && u.endsWith(`/deals/${DEAL_ID}`)) {
         const body = JSON.parse(String(init?.body)) as {
           name?: string;
@@ -612,6 +684,42 @@ describe('DealDetailPage (Phase 2F)', () => {
       if (method === 'GET' && u.includes('/members')) {
         return createJsonResponse(makeMembers());
       }
+      if (method === 'GET' && u.includes('/activity?')) {
+        return createJsonResponse({
+          data: [
+            {
+              id: '77777777-7777-4777-8777-000000000002',
+              source: 'stage_history',
+              eventType: 'deal_moved',
+              actorUserId: USER_ALICE,
+              actorDisplayName: 'Alice Owner',
+              occurredAt: T2,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { previousStageName: 'Lead', newStageName: 'Qualified' },
+            },
+            {
+              id: '77777777-7777-4777-8777-000000000001',
+              source: 'stage_history',
+              eventType: 'deal_created',
+              actorUserId: USER_FORMER,
+              actorDisplayName: 'Former workspace member',
+              occurredAt: T1,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { newStageName: 'Lead' },
+            },
+          ],
+          nextCursor: null,
+          hasMore: false,
+        });
+      }
       if (method === 'POST' && u.endsWith(`/deals/${DEAL_ID}/move`)) {
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
         movePayloads.push(body);
@@ -714,6 +822,42 @@ describe('DealDetailPage (Phase 2F)', () => {
       if (method === 'GET' && u.includes('/members')) {
         return createJsonResponse(makeMembers());
       }
+      if (method === 'GET' && u.includes('/activity?')) {
+        return createJsonResponse({
+          data: [
+            {
+              id: '77777777-7777-4777-8777-000000000002',
+              source: 'stage_history',
+              eventType: 'deal_moved',
+              actorUserId: USER_ALICE,
+              actorDisplayName: 'Alice Owner',
+              occurredAt: T2,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { previousStageName: 'Lead', newStageName: 'Qualified' },
+            },
+            {
+              id: '77777777-7777-4777-8777-000000000001',
+              source: 'stage_history',
+              eventType: 'deal_created',
+              actorUserId: USER_FORMER,
+              actorDisplayName: 'Former workspace member',
+              occurredAt: T1,
+              dealId: DEAL_ID,
+              personId: null,
+              companyId: null,
+              noteId: null,
+              taskId: null,
+              metadata: { newStageName: 'Lead' },
+            },
+          ],
+          nextCursor: null,
+          hasMore: false,
+        });
+      }
       if (method === 'GET' && u.includes('/people')) {
         return createJsonResponse({
           data: [
@@ -809,11 +953,11 @@ describe('DealDetailPage (Phase 2F)', () => {
     const { container } = renderDetailRoute();
     expect(await screen.findByText('Jane Doe')).toBeInTheDocument();
 
-    // Immutable history checks: Alice resolved via members, USER_FORMER falls back to "Former workspace member", 0 edit/delete buttons inside aside
+    // Immutable history checks: Alice resolved, USER_FORMER falls back to "Former workspace member", 0 edit/delete buttons inside aside
     const historyAside = screen.getByRole('complementary', {
-      name: 'Deal stage history',
+      name: 'Activity timeline',
     });
-    expect(within(historyAside).getByText('Alice Owner')).toBeInTheDocument();
+    expect(await within(historyAside).findByText('Alice Owner')).toBeInTheDocument();
     expect(
       within(historyAside).getByText('Former workspace member'),
     ).toBeInTheDocument();
@@ -878,6 +1022,9 @@ describe('DealDetailPage (Phase 2F)', () => {
       const u = String(url);
       if (u.includes(`/workspaces/${WS_A}/deals/${DEAL_ID}/history`)) {
         return createJsonResponse(makeHistory());
+      }
+      if (u.includes('/activity?')) {
+        return createJsonResponse({ data: [], nextCursor: null, hasMore: false });
       }
       if (
         method === 'GET' &&
@@ -958,6 +1105,9 @@ describe('DealDetailPage (Phase 2F)', () => {
       const u = String(url);
       if (u.includes(`/workspaces/${WS_A}/deals/${DEAL_ID}/history`)) {
         return createJsonResponse(makeHistory());
+      }
+      if (u.includes('/activity?')) {
+        return createJsonResponse({ data: [], nextCursor: null, hasMore: false });
       }
       if (u.includes(`/workspaces/${WS_B}/deals/${DEAL_B_ID}/history`)) {
         return createJsonResponse([]);

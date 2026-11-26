@@ -5,8 +5,6 @@ import {
   ArrowLeft,
   Trash2,
   Users,
-  FileText,
-  Clock,
   Plus,
   ExternalLink,
 } from 'lucide-react';
@@ -19,6 +17,7 @@ import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useToast } from '../../components/ui/toast';
 import { api, apiEndpoints, ApiClientError } from '../../lib/api-client';
+import { RecordActivityTimeline } from '../activity/RecordActivityTimeline';
 import { RecordNotesPanel } from '../activity/RecordNotesPanel';
 import { RecordTasksPanel } from '../activity/RecordTasksPanel';
 import { CompanyResponse, PersonResponse, PaginatedResponse } from '@crm/shared';
@@ -32,7 +31,6 @@ export function CompanyDetailPage() {
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [createPersonOpen, setCreatePersonOpen] = useState(false);
-  const [activeSideTab, setActiveSideTab] = useState<'notes' | 'activity'>('notes');
 
   // Fetch Company
   const {
@@ -444,50 +442,13 @@ export function CompanyDetailPage() {
           />
         </div>
 
-        {/* Right Side Panel: Notes & Activity Timeline Placeholders */}
-        <div className="md:col-span-1 rounded-lg border border-stroke bg-surface p-4 space-y-4 h-fit">
-          <div className="flex border-b border-stroke pb-1">
-            <button
-              onClick={() => setActiveSideTab('notes')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
-                activeSideTab === 'notes'
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-content-muted hover:text-content'
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>Notes</span>
-            </button>
-            <button
-              onClick={() => setActiveSideTab('activity')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
-                activeSideTab === 'activity'
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-content-muted hover:text-content'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              <span>Activity</span>
-            </button>
-          </div>
-
-          {activeSideTab === 'notes' ? (
-            <div className="p-4 text-center rounded border border-dashed border-stroke bg-surface-subtle/50 text-xs">
-              <FileText className="h-6 w-6 text-content-faint mx-auto mb-2" />
-              <p className="font-medium text-content">Notes & Documents</p>
-              <p className="text-[11px] text-content-muted mt-1">
-                Collaborative notes and document uploads will be activated in Milestone 2.
-              </p>
-            </div>
-          ) : (
-            <div className="p-4 text-center rounded border border-dashed border-stroke bg-surface-subtle/50 text-xs">
-              <Clock className="h-6 w-6 text-content-faint mx-auto mb-2" />
-              <p className="font-medium text-content">Activity Timeline</p>
-              <p className="text-[11px] text-content-muted mt-1">
-                Record audit trail, stage changes, and communication logs will be activated in Milestone 2.
-              </p>
-            </div>
-          )}
+        {/* Right Side Panel: Activity Timeline */}
+        <div className="md:col-span-1">
+          <RecordActivityTimeline
+            workspaceId={workspace.id}
+            entityType="company"
+            entityId={company.id}
+          />
         </div>
       </div>
 

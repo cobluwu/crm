@@ -204,6 +204,10 @@ export const apiEndpoints = {
     delete: (workspaceId: string, taskId: string) =>
       `/workspaces/${workspaceId}/tasks/${taskId}`,
   },
+  activity: {
+    list: (workspaceId: string, query: string) =>
+      `/workspaces/${workspaceId}/activity?${query}`,
+  },
   health: () => '/health',
 } as const;
 

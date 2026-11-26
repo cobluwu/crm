@@ -304,6 +304,9 @@ export function useDealDetailMutations({
               queryKey: dealHistoryQueryKey(workspaceId, dealId),
             });
             void queryClient.invalidateQueries({
+              queryKey: ['workspace', workspaceId, 'activity', 'deal', dealId],
+            });
+            void queryClient.invalidateQueries({
               queryKey: ['workspace', workspaceId, 'pipelines'],
             });
           }
@@ -378,6 +381,9 @@ export function useDealDetailMutations({
             reconcileDealInBoardColumns(queryClient, workspaceId, moved);
             void queryClient.invalidateQueries({
               queryKey: dealHistoryQueryKey(workspaceId, dealId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ['workspace', workspaceId, 'activity', 'deal', dealId],
             });
             void queryClient.invalidateQueries({
               queryKey: ['workspace', workspaceId, 'deals', 'stage'],
